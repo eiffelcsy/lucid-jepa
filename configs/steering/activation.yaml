@@ -1,0 +1,6 @@
+kind: activation
+strength: 0.1
+target_layer: pred_proj
+protected_dims: []
+protected_basis_path: null
+step_schedule: constant
