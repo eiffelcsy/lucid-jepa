@@ -1,0 +1,2 @@
+arch: legacy_deconv
+base_channels: 64

@@ -1,0 +1,2 @@
+arch: coord_res_unet
+base_channels: 64

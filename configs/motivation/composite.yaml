@@ -1,0 +1,8 @@
+goal_weight: 1.0
+smoothness_weight: 0.1
+plausibility_weight: 0.05
+gamma: 0.95
+plausibility_threshold: 1.5
+terminal_only: false
+plausibility_mode: norm_excess
+plausibility_stats_path: null
