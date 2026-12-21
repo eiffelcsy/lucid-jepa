@@ -1,0 +1,6 @@
+name: dummy
+img_size: 32
+mask_size: 32
+max_steps: 50
+step_size: 0.12
+success_threshold: 0.25

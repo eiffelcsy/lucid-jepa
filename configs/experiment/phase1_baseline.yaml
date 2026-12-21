@@ -1,0 +1,30 @@
+# @package _global_
+defaults:
+  - override /env: dummy
+  - override /model: lewm
+  - override /motivation: composite
+  - override /steering: none
+  - override /planner: cem
+  - override /probe: segmentation
+
+env:
+  img_size: 224
+  mask_size: 96
+
+train:
+  num_episodes: 64
+  seq_len: 4
+  rollout_horizon: 1
+  batch_size: 8
+  epochs: 20
+  save_path: checkpoints/phase1_baseline.pt
+
+eval:
+  num_episodes: 10
+  max_steps: 30
+  audit_horizon: 6
+
+wandb:
+  mode: online
+  project: lucid-jepa
+  run_name: phase1_lewm_baseline

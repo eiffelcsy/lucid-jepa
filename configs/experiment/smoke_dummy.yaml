@@ -1,0 +1,35 @@
+# @package _global_
+defaults:
+  - override /env: dummy
+  - override /model: tiny_debug
+  - override /motivation: composite
+  - override /steering: weight_adapter
+  - override /planner: cem
+  - override /probe: segmentation
+
+device: cpu
+
+train:
+  num_episodes: 4
+  seq_len: 5
+  rollout_horizon: 2
+  batch_size: 2
+  epochs: 2
+  probe_epochs: 2
+  save_path: null
+
+planner:
+  horizon: 4
+  num_samples: 16
+  num_elites: 4
+  num_iterations: 2
+
+eval:
+  num_episodes: 2
+  max_steps: 5
+  audit_horizon: 3
+  episodic_steer_steps: 1
+  satisfaction_weight: 0.05
+
+wandb:
+  mode: disabled

@@ -1,0 +1,30 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python cache / build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+
+# Experiment outputs, datasets & checkpoints
+outputs/
+multirun/
+wandb/
+checkpoints/
+/data/
+*.pt
+*.ckpt
+*.h5
+*.npz
+*.zst
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+
+# OS
+.DS_Store

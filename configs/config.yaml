@@ -1,0 +1,83 @@
+defaults:
+  - env: dummy
+  - model: lewm
+  - motivation: composite
+  - steering: none
+  - planner: cem
+  - probe: segmentation
+  - _self_
+
+seed: 42
+device: auto
+
+train:
+  num_episodes: 32
+  seq_len: 6
+  rollout_horizon: 2
+  batch_size: 8
+  epochs: 5
+  lr: 5.0e-5
+  weight_decay: 1.0e-3
+  probe_epochs: 5
+  probe_lr: 1.0e-3
+  save_path: null
+
+probe_train:
+  num_train_episodes: 40
+  num_val_episodes: 10
+  steps_per_episode: 12
+  batch_size: 64
+  epochs: 40
+  lr: 2.0e-3
+  dice_weight: 1.0
+  focal_gamma: 0.0
+  manifest_dir: null
+  max_train_frames: 16000
+  max_val_frames: 3000
+  sim_aug_episodes: 0
+  cache_path: null
+  stats_save_path: null
+  save_path: null
+
+pref_train:
+  num_pairs: 32
+  candidates_per_pair: 6
+  horizon: 5
+  beta: 0.2
+  margin_scale: 0.02
+  num_steps: 20
+  lr: 1.0e-2
+  batch_size: 32
+  epochs: 15
+  multi_step_anchor: false
+  manifest_dir: null
+  val_pairs: 100
+  pairs_cache_path: null
+  save_path: null
+
+eval:
+  num_episodes: 5
+  max_steps: 20
+  audit_horizon: 4
+  audit_start_step: 2
+  episodic_steer_steps: 0
+  satisfaction_weight: 0.0
+  drift_threshold: 0.15
+  rel_drift_threshold: 0.30
+  checkpoint_path: null
+  probe_checkpoint_path: null
+  adapter_checkpoint_path: null
+  lewm_hf_dir: null
+  manifest_path: null
+  audit_dataset_path: null
+  episode_records_path: null
+  use_history: false
+  output_json: null
+  baseline_satisfaction: null
+  baseline_success_rate: null
+
+wandb:
+  mode: offline
+  project: lucid-jepa
+  entity: null
+  run_name: null

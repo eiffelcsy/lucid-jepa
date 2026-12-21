@@ -1,0 +1,38 @@
+# Fast CPU debug / smoke-test config using exact official LeWM classes
+history_size: 4
+embed_dim: 32
+stop_grad: false
+sigreg_weight: 0.09
+sigreg_knots: 9
+sigreg_num_proj: 64
+
+encoder:
+  size: tiny
+  patch_size: 8
+  image_size: 32
+  pretrained: false
+  use_mask_token: false
+  hidden_size: 32
+  num_hidden_layers: 2
+  num_attention_heads: 2
+  intermediate_size: 64
+
+predictor:
+  depth: 2
+  heads: 2
+  mlp_dim: 64
+  dim_head: 16
+  dropout: 0.0
+  emb_dropout: 0.0
+
+action_encoder:
+  smoothed_dim: null
+  mlp_scale: 2
+
+projector:
+  hidden_dim: 64
+  use_batch_norm: true
+
+pred_proj:
+  hidden_dim: 64
+  use_batch_norm: true

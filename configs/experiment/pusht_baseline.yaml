@@ -1,0 +1,54 @@
+# @package _global_
+defaults:
+  - override /env: pusht
+  - override /model: lewm
+  - override /motivation: composite
+  - override /steering: none
+  - override /planner: cem
+  - override /probe: segmentation
+
+device: cpu
+
+# Pure goal-reaching M1 baseline matching published LeWM CEM before M2 ablations
+motivation:
+  goal_weight: 1.0
+  smoothness_weight: 0.0
+  plausibility_weight: 0.0
+  gamma: 1.0
+
+planner:
+  horizon: 5
+  num_samples: 128
+  num_elites: 16
+  num_iterations: 8
+  action_low: -4.0
+  action_high: 4.0
+  init_std: 1.5
+  min_std: 0.05
+  momentum: 0.1
+  warm_start: true
+
+probe_train:
+  num_train_episodes: 150
+  num_val_episodes: 20
+  steps_per_episode: 12
+  batch_size: 64
+  epochs: 30
+  lr: 2.0e-3
+  dice_weight: 1.5
+  save_path: checkpoints/pusht_probe.pt
+
+eval:
+  lewm_hf_dir: checkpoints/lewm-pusht
+  probe_checkpoint_path: checkpoints/pusht_probe.pt
+  num_episodes: 10
+  max_steps: 10
+  audit_horizon: 5
+  episodic_steer_steps: 0
+  satisfaction_weight: 0.0
+  output_json: outputs/m1_pusht_baseline.json
+
+wandb:
+  mode: disabled
+  project: lucid-jepa
+  run_name: m1_pusht_baseline

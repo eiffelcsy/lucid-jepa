@@ -1,0 +1,14 @@
+name: pusht
+img_size: 224
+mask_size: 64
+action_block: 5
+max_steps: 10
+goal_mode: reachable
+goal_offset_steps: 25
+normalize_imagenet: true
+with_target: true
+action_mean: [0.0, 0.0]
+action_std: [0.25, 0.25]
+action_scaler_path: null
+success_pos_threshold: 20.0
+success_angle_threshold: 0.349066

@@ -1,0 +1,8 @@
+kind: weight_adapter
+target_modules:
+  - action_encoder
+  - adaLN_modulation
+rank: 4
+alpha: 1.0
+lr: 1.0e-2
+weight_decay: 1.0e-2

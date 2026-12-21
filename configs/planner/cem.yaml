@@ -1,0 +1,13 @@
+horizon: 8
+receding_horizon: 1
+num_samples: 64
+num_elites: 8
+num_iterations: 3
+action_low: -1.0
+action_high: 1.0
+init_std: 0.5
+min_std: 0.05
+momentum: 0.1
+warm_start: true
+mc_dropout_weight: 0.0
+mc_dropout_samples: 4

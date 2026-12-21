@@ -1,0 +1,34 @@
+# Exact published LeWorldModel (lucas-maes/le-wm / quentinll/lewm-pusht) config
+history_size: 3
+embed_dim: 192
+stop_grad: false
+sigreg_weight: 0.09
+sigreg_knots: 17
+sigreg_num_proj: 1024
+
+encoder:
+  size: tiny
+  patch_size: 14
+  image_size: 224
+  pretrained: false
+  use_mask_token: false
+
+predictor:
+  depth: 6
+  heads: 16
+  mlp_dim: 2048
+  dim_head: 64
+  dropout: 0.1
+  emb_dropout: 0.0
+
+action_encoder:
+  smoothed_dim: null
+  mlp_scale: 4
+
+projector:
+  hidden_dim: 2048
+  use_batch_norm: true
+
+pred_proj:
+  hidden_dim: 2048
+  use_batch_norm: true
