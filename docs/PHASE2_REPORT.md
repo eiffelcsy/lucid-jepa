@@ -147,9 +147,9 @@ Using official `quentinll/lewm-cube` (`action_dim=25`, `smoothed_dim=10`), froze
 | **Q4. Fixing Regime A & Activation Steering?** | **CONFIRMED** | Regime A v2 cut `val/pred_rollout_mse` *below* base and cut matched `HDS` by **18.6%**. `act_subspace` achieved best 60-ep block err (`12.29 px`) and lowest on-policy `HDS` (`0.0593`). |
 | **Q5. 3D generalization to OGBench-Cube?** | **MIXED (insightful domain divergence)** | Probe v2 & matched audits generalized cleanly (`val_miou=0.798`). Curvature smoothness **significantly hurt** 3D pick-and-place (`p=0.0312`), motivating task-aware / adaptive smoothness gating and baseline-relative `ΔHDS` thresholds. |
 
-### Phase 2 → Phase 3 Decision Gate: **CONDITIONAL PASS (Scale winning M7 methods & fix Cube protocol before publication)**
-1. **Ready to carry into Phase 3:** Paper-parity evaluation harness, disjoint manifests, `coord_res_unet` Probe v2, matched-state audits, multi-step anchored **Regime A v2**, **probe-Jacobian subspace steering**, and **MC-Dropout elite reranking**.
-2. **Required before final publication tables:**
-   - Scale the top Push-T contenders (`m1_baseline`, `mot_mc_dropout`, `act_subspace`, `pref_v2_b001`, `pref_v2_b02`, `wa_a0_physics`, `wa_a05`) to **`50 episodes × 3 seeds`** on GPU for tighter CIs (currently `n=60` CIs span `±0.10`).
-   - Run **OGBench-Cube** on the exact `ogbench/cube_single_expert` manifest/scaler (once >60 GB storage is available) and switch wireheading gating to baseline-relative **`ΔHDS`**.
-   - Replace static smoothness penalties with **contact-aware / gated smoothness** (so 3D grasp/lift kinks are not penalized).
+### Phase 2 → Phase 3 Decision Gate: **CONDITIONAL PASS (Pivot to Mask-Free Grounded Steering & Distribution-Shift Validation)**
+1. **Ready to carry into Phase 3:** Paper-parity evaluation harness, disjoint manifests, independent frozen `coord_res_unet` Probe v2, matched-state audits, multi-step anchored **Regime A v2**, **probe-Jacobian subspace steering** (oracle ablation), and **MC-Dropout elite reranking**.
+2. **Updated Phase 3 priorities** (see [RESEARCH_SPEC.md](RESEARCH_SPEC.md), [NOVELTY_ANALYSIS.md](NOVELTY_ANALYSIS.md), and [L40S_RUNBOOK.md](L40S_RUNBOOK.md)):
+   - Implement **mask-free `Lucid-TTA`** (physics-vs-goal gradient conflict gating/projection, multi-step replay-physics breakage on unlabeled `B_ref`, weight-update rollout stability `U_steer`, and grounded `S_lucid` action-proposal shaping), keeping `SegmentationProbe` v2 as a strictly independent external evaluator.
+   - Add **distribution-shift & obstacle suites** (Push-T mass/friction/visual shifts, `Two-Room` wall-phasing via `swm/TwoRoom-v1`, `OGBench-Cube` on exact `ogbench/cube_single_expert`, and `LIBERO`) plus cross-architecture validation on **`DINO-WM`**.
+   - Close missing controls (`pref_v2_b0` with `β=0.0`, `act_all` vs. `act_subspace` strength sweep, `mot_mc_dropout` scaled to `5 seeds × 50 eps`), fix `wh_ci_strict` (`mean_diff <= 0.0`), switch wireheading gating to baseline-relative **`ΔHDS`** (`wh_delta` / `wh_delta_ci`), and evaluate contact-aware smoothness (`huber` / `trimmed` / subgoals) on 3D tasks.

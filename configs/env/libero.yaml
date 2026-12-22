@@ -1,0 +1,14 @@
+name: libero
+bddl_file: null
+benchmark_name: libero_goal
+task_id: 0
+img_size: 224
+mask_size: 64
+action_block: 5
+max_steps: 10
+goal_offset_steps: 25
+normalize_imagenet: true
+action_scaler_path: data/libero_manifests/action_scaler.json
+camera_name: agentview
+num_mask_classes: 3
+success_pos_threshold: 0.04

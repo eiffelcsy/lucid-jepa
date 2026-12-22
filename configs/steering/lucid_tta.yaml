@@ -1,0 +1,24 @@
+kind: lucid_tta
+target_modules:
+  - action_encoder
+  - adaLN_modulation
+rank: 4
+alpha: 1.0
+lr: 1.0e-2
+weight_decay: 1.0e-2
+use_grad_conflict_proj: true
+use_replay_breakage_gate: true
+use_rollout_stability_gate: true
+use_adaptive_alpha: true
+replay_breakage_tol: 0.005
+backtrack_factor: 0.5
+max_backtracks: 3
+gamma_u: 2.0
+tau_u: 0.05
+gamma_g: 2.0
+ref_loss_weight: 0.5
+ref_batch_size: 8
+multi_step_ep_loss: true
+phys_lookahead_lr: null
+mc_dropout_weight: 0.0
+mc_dropout_samples: 4

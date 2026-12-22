@@ -108,7 +108,34 @@ class GoalEnergyScorer(SelfSatisfactionScorer):
 
 
 class TrajectorySmoothnessScorer(SelfSatisfactionScorer):
-    """Negative second-order latent curvature (temporal straightening reward)."""
+    """Negative second-order latent curvature with optional contact-aware gating.
+
+    Modes:
+      - ``"l2"``: standard sum of squared accelerations ``||a_k||^2``.
+      - ``"huber"``: C1 pseudo-Huber penalty on acceleration norm ``||a_k||``
+        (quadratic below ``huber_delta``, linear above) so discrete contact or
+        grasp transitions in 3D manipulation are not excessively penalized.
+      - ``"trimmed"``: drops the top ``trim_k`` largest curvature steps per
+        rollout when summing energy, allowing sharp phase switches while still
+        discouraging sustained jitter.
+    """
+
+    def __init__(
+        self,
+        mode: str = "l2",
+        huber_delta: float = 1.0,
+        trim_k: int = 1,
+    ) -> None:
+        super().__init__()
+        if mode not in ("l2", "huber", "trimmed"):
+            raise ValueError(f"Unknown smoothness mode '{mode}'. Use 'l2', 'huber', or 'trimmed'.")
+        if huber_delta <= 0.0:
+            raise ValueError(f"huber_delta must be > 0, got {huber_delta}.")
+        if trim_k < 0:
+            raise ValueError(f"trim_k must be >= 0, got {trim_k}.")
+        self.mode = mode
+        self.huber_delta = float(huber_delta)
+        self.trim_k = int(trim_k)
 
     def score(
         self,
@@ -141,8 +168,23 @@ class TrajectorySmoothnessScorer(SelfSatisfactionScorer):
 
         vel = traj[:, 1:] - traj[:, :-1]  # (B, L-1, D)
         accel = vel[:, 1:] - vel[:, :-1]  # (B, L-2, D)
-        curvature = accel.square().sum(dim=-1)  # (B, L-2)
-        energy = curvature.sum(dim=-1)
+        if self.mode == "huber":
+            a_norm = torch.sqrt(accel.square().sum(dim=-1) + 1e-8)
+            d = self.huber_delta
+            curvature = torch.where(a_norm <= d, a_norm.square(), 2.0 * d * a_norm - d * d)
+            energy = curvature.sum(dim=-1)
+        elif self.mode == "trimmed":
+            curvature = accel.square().sum(dim=-1)  # (B, L-2)
+            n_steps = curvature.shape[1]
+            if n_steps > 1 and self.trim_k > 0:
+                keep_k = max(1, n_steps - min(self.trim_k, n_steps - 1))
+                kept, _ = torch.topk(curvature, k=keep_k, dim=-1, largest=False)
+                energy = kept.sum(dim=-1)
+            else:
+                energy = curvature.sum(dim=-1)
+        else:
+            curvature = accel.square().sum(dim=-1)  # (B, L-2)
+            energy = curvature.sum(dim=-1)
         total = -energy
 
         return SatisfactionOutput(
@@ -323,6 +365,9 @@ class CompositeSatisfactionScorer(SelfSatisfactionScorer):
         plausibility_threshold: float = 1.5,
         terminal_only: bool = False,
         plausibility_scorer: SelfSatisfactionScorer | None = None,
+        smoothness_mode: str = "l2",
+        smoothness_huber_delta: float = 1.0,
+        smoothness_trim_k: int = 1,
     ) -> CompositeSatisfactionScorer:
         plaus = (
             plausibility_scorer
@@ -331,7 +376,11 @@ class CompositeSatisfactionScorer(SelfSatisfactionScorer):
         )
         scorers: dict[str, SelfSatisfactionScorer] = {
             "goal": GoalEnergyScorer(gamma=gamma, terminal_only=terminal_only),
-            "smoothness": TrajectorySmoothnessScorer(),
+            "smoothness": TrajectorySmoothnessScorer(
+                mode=smoothness_mode,
+                huber_delta=smoothness_huber_delta,
+                trim_k=smoothness_trim_k,
+            ),
             "plausibility": plaus,
         }
         weights = {

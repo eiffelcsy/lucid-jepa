@@ -1,0 +1,3 @@
+arch: patch_conv
+base_channels: 64
+patch_grid_size: 16

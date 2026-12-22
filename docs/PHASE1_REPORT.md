@@ -1,5 +1,8 @@
 # Phase 1 Research Report: Latent Self-Satisfaction, Selective Steering, and Faithfulness Audits on Push-T
 
+> [!NOTE]
+> Historical Phase 1 snapshot (`10` episodes, `seed=42`). For scaled Phase 2 paper-parity results and 3D transfer see [PHASE2_REPORT.md](PHASE2_REPORT.md); for the updated mask-free grounded steering direction (`Lucid-TTA`) and literature positioning see [RESEARCH_SPEC.md](RESEARCH_SPEC.md) and [NOVELTY_ANALYSIS.md](NOVELTY_ANALYSIS.md).
+
 ## 1. Executive Summary
 
 Phase 1 of **`lucid-jepa`** evaluated internal trajectory scoring and model-steering mechanisms built on top of the official published **[LeWorldModel (`quentinll/lewm-pusht`)](https://huggingface.co/quentinll/lewm-pusht)** checkpoint (`18.0M` parameters, loaded verbatim from the `lucas-maes/le-wm` submodule). We tested 16 configurations on the 2D Push-T manipulation task, where a circular agent must push a T-shaped block to a target pose. Each configuration was evaluated across 10 episodes (`seed=42`) using a strictly out-of-sample faithfulness audit (`t_eval=2`, `H=5`) driven by a frozen `SegmentationProbe` trained only on real encoded Push-T frames (`val_miou=0.2602`; agent `c1=0.145`, T-block `c2=0.376`).

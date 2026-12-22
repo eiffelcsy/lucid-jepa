@@ -1,5 +1,8 @@
 # Phase 2 Specification & Sequential Implementation Plan
 
+> [!NOTE]
+> Phase 2 execution results are documented in [PHASE2_REPORT.md](PHASE2_REPORT.md). For the updated Phase 3 direction—mask-free weight-steering physical grounding (`Lucid-TTA`), independent external probe auditing, and publication experiments—see [RESEARCH_SPEC.md](RESEARCH_SPEC.md), [NOVELTY_ANALYSIS.md](NOVELTY_ANALYSIS.md), and [L40S_RUNBOOK.md](L40S_RUNBOOK.md).
+
 This document specifies the Phase 2 experimental procedure, required code/config scaffolding, and step-by-step implementation plan (Milestones **M4–M8**). Each stage states what we build, **why it comes in that exact order**, how we verify it, and what exit criteria gate the next stage.
 
 For Phase 1 background, architecture details, and limitations see [EXPERIMENT_EXPLAINER.md](EXPERIMENT_EXPLAINER.md) and [PHASE1_REPORT.md](PHASE1_REPORT.md).

@@ -50,6 +50,16 @@ class BaseEnv(ABC):
         """Interactable object + agent classes excluded from static background."""
         return tuple(range(1, self.num_mask_classes))
 
+    @property
+    def agent_class(self) -> int:
+        """Mask class ID corresponding to the controllable agent/robot."""
+        return 1
+
+    @property
+    def wall_class(self) -> int | None:
+        """Mask class ID for static wall/obstacle geometry, or None if absent."""
+        return None
+
     @abstractmethod
     def reset(self, seed: int | None = None) -> EnvStepOutput:
         """Reset episode and return initial observation tuple."""

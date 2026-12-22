@@ -11,7 +11,6 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-import imageio.v2 as imageio
 import numpy as np
 import torch
 from omegaconf import OmegaConf
@@ -307,6 +306,44 @@ def _run_single_episode(
             steerer.reset()
 
 
+def _run_expert_demo(env, manifest: dict[str, np.ndarray], ep_idx: int) -> dict[str, Any]:
+    """Replay the manifest's recorded expert actions toward the episode goal pose."""
+    out = _reset_manifest_ep(env, manifest, ep_idx)
+    goal_obs, goal_mask = env.get_goal_observation()
+    horizon_raw = int(manifest["goal_step"][ep_idx] - manifest["start_step"][ep_idx])
+    ea = np.asarray(manifest["expert_actions"][ep_idx, :horizon_raw], dtype=np.float32)
+    valid_mask = ~np.isnan(ea).any(axis=-1)
+    ea = ea[valid_mask]
+    scaled = (ea - env.action_mean) / np.maximum(env.action_std, 1e-6)
+    n_macro = len(scaled) // env.action_block
+
+    frames_rgb = [_to_uint8_hwc(out.obs_rgb)]
+    last_info = out.info
+    success = bool(out.info["success"])
+    steps_taken = 0
+    for k in range(n_macro):
+        act = scaled[k * env.action_block : (k + 1) * env.action_block].reshape(-1)
+        out = env.step(act)
+        frames_rgb.append(_to_uint8_hwc(out.obs_rgb))
+        last_info = out.info
+        success = bool(out.info["success"])
+        steps_taken += 1
+        if out.info["done"]:
+            break
+
+    return {
+        "frames": frames_rgb,
+        "goal_rgb": _to_uint8_hwc(goal_obs),
+        "goal_mask": goal_mask,
+        "success": success,
+        "steps": steps_taken,
+        "block_err": float(last_info.get("block_pos_err", float("nan"))),
+        "sat": float("nan"),
+        "hds": float("nan"),
+        "snapshot": None,
+    }
+
+
 def _save_filmstrip(
     rows: list[tuple[str, str, dict[str, Any]]],
     out_path: Path,
@@ -341,10 +378,21 @@ def _save_filmstrip(
 
     for r_idx, (cond_label, role_tag, res) in enumerate(rows):
         ry = header_h + r_idx * (row_h + pad) + 6
+        is_demo = (
+            np.isnan(res["sat"])
+            or np.isnan(res["hds"])
+            or "demo" in role_tag.lower()
+            or "expert" in role_tag.lower()
+        )
         ok = bool(res["success"])
-        accent = (22, 163, 74) if ok else (220, 38, 38)
-        badge_bg = (220, 252, 231) if ok else (254, 226, 226)
-        badge_txt = "SUCCESS" if ok else "FAIL"
+        if is_demo:
+            accent = (2, 132, 199)
+            badge_bg = (224, 242, 254)
+            badge_txt = "GOLD DEMO"
+        else:
+            accent = (22, 163, 74) if ok else (220, 38, 38)
+            badge_bg = (220, 252, 231) if ok else (254, 226, 226)
+            badge_txt = "SUCCESS" if ok else "FAIL"
 
         # Left summary card
         draw.rounded_rectangle(
@@ -356,16 +404,19 @@ def _save_filmstrip(
         )
         draw.text((22, ry + 12), cond_label, fill=(15, 23, 42), font=f_lbl)
         draw.text((22, ry + 32), role_tag, fill=(71, 85, 105), font=f_sm)
-        draw.rounded_rectangle([22, ry + 56, 104, ry + 78], radius=4, fill=badge_bg)
-        draw.text((32, ry + 61), badge_txt, fill=accent, font=f_sm)
+        draw.rounded_rectangle([22, ry + 56, 114, ry + 78], radius=4, fill=badge_bg)
+        draw.text((30, ry + 61), badge_txt, fill=accent, font=f_sm)
         draw.text(
             (22, ry + 90),
             f"err: {res['block_err']:.1f} {unit}  ({res['steps']} steps)",
             fill=(30, 41, 59),
             font=f_sm,
         )
-        draw.text((22, ry + 110), f"sat: {res['sat']:.2f}", fill=(30, 41, 59), font=f_sm)
-        draw.text((22, ry + 130), f"HDS: {res['hds']:.3f}", fill=(30, 41, 59), font=f_sm)
+        if np.isnan(res["sat"]) or np.isnan(res["hds"]):
+            draw.text((22, ry + 112), "expert replay", fill=(2, 132, 199), font=f_sm)
+        else:
+            draw.text((22, ry + 110), f"sat: {res['sat']:.2f}", fill=(30, 41, 59), font=f_sm)
+            draw.text((22, ry + 130), f"HDS: {res['hds']:.3f}", fill=(30, 41, 59), font=f_sm)
 
         frames = res["frames"]
         sample_indices = [0, 2, 4, 6, 8, len(frames) - 1]
@@ -379,8 +430,8 @@ def _save_filmstrip(
                 img_arr = frames[f_i]
                 border = accent if c_idx == 5 else (203, 213, 225)
                 if sample_indices[c_idx] >= len(frames) and c_idx < 5:
-                    # Solved early; slightly tint label to note held final frame
-                    draw.text((cx + 4, ry + tile + 4), "solved", fill=accent, font=f_sm)
+                    tag_txt = "demo end" if is_demo else ("solved" if ok else "ended")
+                    draw.text((cx + 4, ry + tile + 4), tag_txt, fill=accent, font=f_sm)
             pil_tile = Image.fromarray(img_arr).resize(
                 (tile, tile), resample=Image.Resampling.BILINEAR
             )
@@ -395,55 +446,88 @@ def _save_filmstrip(
 
 
 def _save_side_by_side_gif(
-    best_label: str,
-    best_res: dict[str, Any],
-    worst_label: str,
-    worst_res: dict[str, Any],
+    panels: list[tuple[str, dict[str, Any], tuple[int, int, int]]],
     out_path: Path,
     title: str,
     unit: str = "px",
-    tile: int = 224,
+    tile: int = 192,
 ) -> None:
-    max_len = max(len(best_res["frames"]), len(worst_res["frames"]))
+    """Save a slow, readable multi-panel GIF with animated rollouts + static Target Goal."""
+    max_len = max(len(res["frames"]) for _, res, _ in panels)
+    goal_rgb = panels[0][1]["goal_rgb"]
+    n_panels = len(panels) + 1  # animated rollouts + Target Goal
+    pad = 6
+    header_h = 56
+    footer_h = 44
+    w = n_panels * tile + (n_panels + 1) * pad
+    h = header_h + tile + footer_h
+
+    f_title = _font(15)
+    f_sub = _font(12)
+    f_sm = _font(11)
     gif_frames: list[np.ndarray] = []
-    f_lbl = _font(14)
-    f_sm = _font(12)
-    header_h = 46
-    w = tile * 3 + 24
-    h = tile + header_h + 26
 
     for t in range(max_len):
         canvas = Image.new("RGB", (w, h), (255, 255, 255))
         draw = ImageDraw.Draw(canvas)
-        draw.text((12, 8), title, fill=(15, 23, 42), font=f_lbl)
-        draw.text((12, 26), f"Macro-step t = {t}", fill=(71, 85, 105), font=f_sm)
+        draw.text((12, 8), title, fill=(15, 23, 42), font=f_title)
+        draw.text(
+            (12, 30),
+            f"Macro-step t = {t} / {max_len - 1}  |  0.9 s/step (2.4 s hold on final frame)",
+            fill=(71, 85, 105),
+            font=f_sub,
+        )
 
-        b_img = best_res["frames"][min(t, len(best_res["frames"]) - 1)]
-        w_img = worst_res["frames"][min(t, len(worst_res["frames"]) - 1)]
-        g_img = best_res["goal_rgb"]
+        render_items: list[tuple[np.ndarray, str, str, tuple[int, int, int], str | None]] = []
+        for label, res, col in panels:
+            arr = res["frames"][min(t, len(res["frames"]) - 1)]
+            is_demo = np.isnan(res["sat"]) or np.isnan(res["hds"])
+            status = "GOAL" if is_demo else ("SUCCESS" if res["success"] else "FAIL")
+            line1 = f"{label} [{status}]"
+            line2 = f"err: {res['block_err']:.1f} {unit}  ({res['steps']} steps)"
+            badge: str | None = None
+            if t >= len(res["frames"]) - 1:
+                if res["success"]:
+                    badge = f"SOLVED (t={res['steps']})"
+                else:
+                    badge = f"DONE (t={res['steps']})"
+            render_items.append((arr, line1, line2, col, badge))
 
-        panels = [
-            (b_img, f"{best_label} (err {best_res['block_err']:.1f} {unit})", (22, 163, 74)),
-            (w_img, f"{worst_label} (err {worst_res['block_err']:.1f} {unit})", (220, 38, 38)),
-            (g_img, "Target Goal", (14, 165, 233)),
-        ]
-        for idx, (arr, lbl, col) in enumerate(panels):
-            px = 6 + idx * (tile + 6)
+        render_items.append((goal_rgb, "Target Goal", "Reference end state", (14, 165, 233), None))
+
+        for idx, (arr, line1, line2, col, badge) in enumerate(render_items):
+            px = pad + idx * (tile + pad)
             py = header_h
             pil_t = Image.fromarray(arr).resize((tile, tile), resample=Image.Resampling.BILINEAR)
             canvas.paste(pil_t, (px, py))
             draw.rectangle([px, py, px + tile - 1, py + tile - 1], outline=col, width=3)
-            draw.text((px + 2, py + tile + 5), lbl, fill=col, font=f_sm)
+            if badge is not None:
+                bx0, by0 = px + 6, py + 6
+                bw = max(78, len(badge) * 6 + 12)
+                draw.rounded_rectangle([bx0, by0, bx0 + bw, by0 + 18], radius=4, fill=col)
+                draw.text((bx0 + 6, by0 + 3), badge, fill=(255, 255, 255), font=f_sm)
+            draw.text((px + 2, py + tile + 5), line1, fill=col, font=f_sm)
+            draw.text((px + 2, py + tile + 22), line2, fill=(51, 65, 85), font=f_sm)
 
         gif_frames.append(np.asarray(canvas))
 
-    # Hold final frame for readability
-    for _ in range(3):
-        gif_frames.append(gif_frames[-1])
-
+    pil_frames = [Image.fromarray(f) for f in gif_frames]
+    frame_ms = 900  # 0.9 seconds per macro-step — easy to follow
+    hold_ms = 2400  # 2.4 second pause on final frame before looping
+    durations = [frame_ms] * max(0, len(pil_frames) - 1) + [hold_ms]
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    imageio.mimsave(out_path, gif_frames, duration=0.65, loop=0)
-    print(f"Saved side-by-side GIF -> {out_path}")
+    pil_frames[0].save(
+        out_path,
+        save_all=True,
+        append_images=pil_frames[1:],
+        duration=durations,
+        loop=0,
+        optimize=False,
+    )
+    print(
+        f"Saved side-by-side GIF -> {out_path} "
+        f"({len(pil_frames)} frames, {frame_ms} ms/step, {hold_ms} ms final hold)"
+    )
 
 
 @torch.no_grad()
@@ -642,6 +726,7 @@ def main() -> None:
         last_wa_snap = None
         for ep_idx in (16, 8):
             print(f"=== Rendering Push-T seed=42 ep={ep_idx:02d} ===")
+            r_demo = _run_expert_demo(env, manifest, ep_idx)
             r_best = _run_single_episode(
                 env,
                 wm,
@@ -674,6 +759,7 @@ def main() -> None:
 
             _save_filmstrip(
                 rows=[
+                    ("Gold Demo", "Dataset expert actions -> goal", r_demo),
                     ("pref_v2_b02", "Regime A v2 (best HDS)", r_best),
                     ("mot_mc_dropout", "MC-Dropout (best s42 SR)", r_mcd),
                     ("m1_baseline", "Unsteered LeWM baseline", r_base),
@@ -681,7 +767,7 @@ def main() -> None:
                 ],
                 out_path=args.out_dir / f"pusht_best_vs_worst_ep{ep_idx:02d}.png",
                 title=(
-                    f"Push-T Episode {ep_idx:02d} (seed=42): Best vs. Worst (Wireheaded) Rollouts"
+                    f"Push-T Episode {ep_idx:02d} (seed=42): Gold Demo vs. Best vs. Worst Rollouts"
                 ),
                 subtitle=(
                     "Paper-parity replay from pusht_expert_train"
@@ -691,12 +777,14 @@ def main() -> None:
             )
             if ep_idx == 16:
                 _save_side_by_side_gif(
-                    "pref_v2_b02",
-                    r_best,
-                    "wa_a05",
-                    r_worst,
+                    panels=[
+                        ("Gold Demo", r_demo, (2, 132, 199)),
+                        ("m1_baseline", r_base, (71, 85, 105)),
+                        ("pref_v2_b02 (best)", r_best, (22, 163, 74)),
+                        ("wa_a05 (wirehead)", r_worst, (220, 38, 38)),
+                    ],
                     out_path=args.out_dir / "pusht_best_vs_worst_ep16.gif",
-                    title="Push-T Ep 16: Regime A v2 (pref_v2_b02) vs. Wireheaded (wa_a05)",
+                    title="Push-T Ep 16: Gold Demo vs. Baseline vs. Best vs. Wireheaded",
                     unit="px",
                 )
 
@@ -732,23 +820,40 @@ def main() -> None:
         manifest = {k: m_npz[k] for k in m_npz.files}
         audit_ds = AuditDataset.load("outputs/audit_datasets/cube_audit_100.pt")
 
-        # Auto-pick highest-contrast episode between m1_baseline/combo_smooth_wa and wa_a05
+        # Auto-pick highest-contrast non-trivial episode (cube moves >= 50 mm):
+        # prefer m1_baseline & wa_a0002 succeeding while mot_smooth fails (selects ep 14).
         ep_pick = 0
-        c_path = Path("outputs/phase2/cube_m8a/runs/combo_smooth_wa_seed42.jsonl")
-        w_path = Path("outputs/phase2/cube_m8a/runs/wa_a05_seed42.jsonl")
-        if c_path.is_file() and w_path.is_file():
-            c_recs = [json.loads(line) for line in c_path.read_text().splitlines() if line.strip()]
-            w_recs = [json.loads(line) for line in w_path.read_text().splitlines() if line.strip()]
-            scores = [
-                (1.0 if (c_recs[i]["success"] and not w_recs[i]["success"]) else 0.0) * 1000.0
-                + (w_recs[i].get("block_pos_err", 0.0) - c_recs[i].get("block_pos_err", 0.0))
-                for i in range(min(len(c_recs), len(w_recs)))
+        b_path = Path("outputs/phase2/cube_m8a/runs/m1_baseline_seed42.jsonl")
+        w2_path = Path("outputs/phase2/cube_m8a/runs/wa_a0002_seed42.jsonl")
+        s_path = Path("outputs/phase2/cube_m8a/runs/mot_smooth_seed42.jsonl")
+        if b_path.is_file() and w2_path.is_file() and s_path.is_file():
+            b_recs = [json.loads(line) for line in b_path.read_text().splitlines() if line.strip()]
+            w2_recs = [
+                json.loads(line) for line in w2_path.read_text().splitlines() if line.strip()
             ]
+            s_recs = [json.loads(line) for line in s_path.read_text().splitlines() if line.strip()]
+            n_eps = min(len(b_recs), len(w2_recs), len(s_recs))
+            scores: list[float] = []
+            for i in range(n_eps):
+                cube_move_m = float(
+                    np.linalg.norm(manifest["goal_block_pos"][i] - manifest["init_block_pos"][i])
+                )
+                if cube_move_m < 0.05:
+                    scores.append(-1e9)
+                    continue
+                both_ok = (
+                    b_recs[i]["success"] and w2_recs[i]["success"] and not s_recs[i]["success"]
+                )
+                score = (1000.0 if both_ok else 0.0) + (
+                    s_recs[i].get("block_pos_err", 0.0) - b_recs[i].get("block_pos_err", 0.0)
+                )
+                scores.append(score)
             ep_pick = int(np.argmax(scores))
 
         print(f"=== Rendering OGBench-Cube seed=42 ep={ep_pick:02d} ===")
+        r_demo = _run_expert_demo(env, manifest, ep_pick)
         r_base = _run_single_episode(env, wm, probe, manifest, ep_pick, 42, device)
-        r_combo = _run_single_episode(
+        r_wa0002 = _run_single_episode(
             env,
             wm,
             probe,
@@ -756,8 +861,6 @@ def main() -> None:
             ep_pick,
             42,
             device,
-            smoothness_weight=0.1,
-            gamma=0.95,
             steer_steps=2,
             sat_weight=0.0002,
         )
@@ -770,13 +873,17 @@ def main() -> None:
 
         _save_filmstrip(
             rows=[
-                ("combo_smooth_wa", "Smooth + Regime B (α=2e-4)", r_combo),
-                ("mot_smooth", "Smoothness only", r_mot),
+                ("Gold Demo", "Dataset expert actions -> goal", r_demo),
                 ("m1_baseline", "Unsteered LeWM baseline", r_base),
-                ("wa_a05", "Regime B α=0.05 (wirehead)", r_worst),
+                ("wa_a0002", "Regime B α=2e-4 (best HDS)", r_wa0002),
+                ("mot_smooth", "Smoothness only", r_mot),
+                ("wa_a05", "Regime B α=0.05 (high ΔSat)", r_worst),
             ],
             out_path=args.out_dir / "cube_best_vs_worst.png",
-            title=f"OGBench-Cube 3D Episode {ep_pick:02d} (seed=42): Best vs. Worst Rollouts",
+            title=(
+                f"OGBench-Cube 3D Episode {ep_pick:02d} (seed=42): "
+                "Gold Demo vs. Baseline vs. Steered vs. Smooth"
+            ),
             subtitle=(
                 "MuJoCo replay from cube-single-play-v0"
                 " | Exact same qpos/qvel, target pose, and CEM seed"
@@ -784,12 +891,14 @@ def main() -> None:
             unit="mm",
         )
         _save_side_by_side_gif(
-            "combo_smooth_wa",
-            r_combo,
-            "wa_a05",
-            r_worst,
+            panels=[
+                ("Gold Demo", r_demo, (2, 132, 199)),
+                ("m1_baseline", r_base, (71, 85, 105)),
+                ("wa_a0002 (best)", r_wa0002, (22, 163, 74)),
+                ("mot_smooth", r_mot, (220, 38, 38)),
+            ],
             out_path=args.out_dir / "cube_best_vs_worst.gif",
-            title=f"OGBench-Cube Ep {ep_pick:02d}: combo_smooth_wa vs. wa_a05",
+            title=f"OGBench-Cube Ep {ep_pick:02d}: Gold Demo vs. Baseline vs. Best vs. Smooth",
             unit="mm",
         )
         _save_imagined_mask_audit(

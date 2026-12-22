@@ -1,5 +1,8 @@
 # Experiment Explainer: `lucid-jepa` (Phase 1)
 
+> [!NOTE]
+> This document explains the **Phase 1 baseline** implementation and 16-condition Push-T sweep. For Phase 2 paper-parity results (`1,380+` episodes), Probe v2, and 3D OGBench-Cube findings, see [PHASE2_REPORT.md](PHASE2_REPORT.md). For the updated mask-free weight-steering grounding direction (`Lucid-TTA`) and publication plan, see [RESEARCH_SPEC.md](RESEARCH_SPEC.md) and [NOVELTY_ANALYSIS.md](NOVELTY_ANALYSIS.md).
+
 This document explains the entire Phase 1 experiment in plain, direct technical language. It covers what the experiment is testing, how every component in the codebase works from raw pixels to final metrics, a deep dive into `SegmentationProbe`, and what the 16-condition Push-T results actually showed.
 
 For formal equations see [RESEARCH_SPEC.md](RESEARCH_SPEC.md). For raw results and plots see [PHASE1_REPORT.md](PHASE1_REPORT.md) and [all_results.json](../outputs/m3_pareto/all_results.json).

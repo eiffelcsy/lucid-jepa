@@ -1,10 +1,10 @@
 # lucid-jepa
 
-Phase 1 research codebase built directly around the official **[LeWorldModel (`lucas-maes/le-wm`)](https://github.com/lucas-maes/le-wm)** baseline ([arXiv:2603.19312](https://arxiv.org/abs/2603.19312)), investigating latent "mental rehearsal" using:
+Research codebase built directly around the official **[LeWorldModel (`lucas-maes/le-wm`)](https://github.com/lucas-maes/le-wm)** baseline ([arXiv:2603.19312](https://arxiv.org/abs/2603.19312)), studying latent mental rehearsal and how to prevent **optimistic latent wireheading** during test-time adaptation using:
 
-1. **Internal self-satisfaction scoring** purely in latent space (goal energy, trajectory smoothness/straightness, manifold plausibility).
-2. **Selective episodic steering** (LoRA-style fast-weight adapters on LeWM's `action_encoder` / `adaLN_modulation` layers and masked inference-time activation steering on `pred_proj`) with strict episode-boundary resets.
-3. **Anti-hallucination rollout-faithfulness audits** via a frozen segmentation probe predicting simulator object masks from multi-step imagined latents $\hat{z}_{t+k}$.
+1. **Internal self-satisfaction & grounded proposal scoring** purely in latent space (`GoalEnergyScorer`, contact-aware `TrajectorySmoothnessScorer` with `l2`/`huber`/`trimmed` modes, `SIGReg`-calibrated `EmpiricalPlausibilityScorer`, and zero-training `MCDropoutUncertaintyScorer`).
+2. **Selective episodic steering & mask-free physical grounding** (LoRA fast-weight adapters on LeWM's `action_encoder` / `adaLN_modulation` layers and `ActivationSteerer` with optional probe-Jacobian subspace projection, bit-for-bit episode resets). The target Phase 3 algorithm (`Lucid-TTA`) extracts physical grounding **mask-free from weight-steering dynamics** on unlabeled real transitions (physics-vs-goal gradient conflict projection, multi-step replay breakage, and weight-update rollout stability).
+3. **Independent anti-hallucination audits** via a frozen, real-only `SegmentationProbe` v2 (`coord_res_unet`) evaluated prospectively and on matched-state held-out rollouts (`HDS`, baseline-relative `ΔHDS`, centroid error, missing-object rate).
 
 ## Quickstart
 
@@ -55,34 +55,52 @@ lucid-jepa/
 ├── third_party/le-wm/      # Official lucas-maes/le-wm git submodule (MIT)
 ├── configs/                # Hydra YAML configs (model/lewm.yaml matches published LeWM)
 ├── docs/
-│   ├── RESEARCH_SPEC.md    # Formal math: JEPA, self-satisfaction, steering, wireheading criterion
-│   ├── ARCHITECTURE.md     # Dataflow diagram, frozen vs. steerable weights, tensor contracts
-│   ├── PHASE1_ROADMAP.md   # Milestone checklist (M0–M3)
-│   ├── PHASE1_REPORT.md    # Complete 16-condition Phase 1 results & Phase 2 decision gate
-│   └── PHASE2_SPEC.md      # Phase 2 paper-parity public-dataset spec & M4–M8 plan
+│   ├── RESEARCH_SPEC.md        # Formal math: JEPA, grounded satisfaction, Lucid-TTA, independent audit
+│   ├── ARCHITECTURE.md         # Dataflow diagram, frozen vs. steerable weights, tensor contracts
+│   ├── NOVELTY_ANALYSIS.md     # Literature positioning (2011–2026), novelty audit & publication strategy
+│   ├── L40S_RUNBOOK.md         # Single-L40S scaling commands (Push-T, Two-Room, Cube, LIBERO)
+│   ├── PHASE1_ROADMAP.md       # Completed Phase 1 milestone checklist (M0–M3)
+│   ├── PHASE1_REPORT.md        # Historical 16-condition Phase 1 results
+│   ├── PHASE2_SPEC.md          # Phase 2 paper-parity public-dataset spec (M4–M8)
+│   ├── PHASE2_REPORT.md        # Phase 2 results (1,380+ episodes, Probe v2, Cube 3D)
+│   └── EXPERIMENT_EXPLAINER.md # Plain-language Phase 1 component walkthrough
 ├── scripts/
-│   ├── train_jepa.py               # Official LeWM + frozen segmentation probe training loop
-│   ├── train_probe.py              # Frozen-backbone SegmentationProbe trainer (CE + Soft Dice)
-│   ├── train_preference_adapter.py # Regime A offline preference-aligned LoRA adapter trainer
-│   ├── eval_planning.py            # Closed-loop CEM planning + out-of-sample faithfulness audit
-│   ├── run_m2_ablations.py         # 10-condition M2 ablation sweep
-│   └── run_m3_pareto.py            # M3 Regime A beta sweep, Pareto analysis & SVG plot
+│   ├── train_jepa.py                    # Official LeWM + frozen segmentation probe training loop
+│   ├── train_probe.py                   # Frozen-backbone SegmentationProbe v1/v2/patch_conv trainer
+│   ├── train_preference_adapter.py      # Regime A v1/v2 offline preference-aligned LoRA adapter trainer
+│   ├── prepare_tworoom_dataset.py       # Disjoint Two-Room manifest builder (HDF5 / simulator)
+│   ├── build_subspace_basis.py          # Probe-Jacobian SVD basis extractor (oracle / activation steering)
+│   ├── build_audit_dataset.py           # Deterministic matched-state held-out audit dataset builder
+│   ├── build_ref_buffer.py              # Strictly unlabeled read-only B_ref builder for mask-free Lucid-TTA
+│   ├── diagnose_cls_bottleneck.py       # [CLS] vs. 16x16 patch-token k=0 ceiling diagnostic
+│   ├── diagnose_nullspace_wireheading.py # Proposition 1 buffer-Jacobian rank & ker(J_B) diagnostic
+│   ├── eval_planning.py                 # Closed-loop CEM planning + prospective & matched-state audits
+│   ├── run_phase3_sweep.py              # Track A Phase 3 orchestrator (Lucid-TTA, shifts, controls, DINO-WM)
+│   ├── run_phase2_sweep.py              # Resume-capable multi-seed Phase 2/3 sweep engine
+│   ├── run_m2_ablations.py              # Historical Phase 1 M2 ablation sweep
+│   └── run_m3_pareto.py                 # Historical Phase 1 M3 Pareto analysis
 ├── src/lucid_jepa/
-│   ├── envs/               # BaseEnv interface, DummyMovingObjectEnv, and PushTEnv
-│   ├── models/             # Direct lucas-maes/le-wm wrapper (lewm.py, jepa.py)
-│   ├── motivation/         # SelfSatisfactionScorer & concrete latent energy scorers
-│   ├── planning/           # CEMPlanner latent MPC planner
-│   ├── probes/             # SegmentationProbe, compute_rollout_faithfulness, is_wireheading
-│   ├── steering/           # LatentSteerer base, SelectiveWeightAdapter, ActivationSteerer
+│   ├── envs/               # BaseEnv, Dummy, Push-T (+shifts), Two-Room, OGBench-Cube (+shifts), LIBERO
+│   ├── data/               # Disjoint HDF5 / Lance dataset loaders & manifest builders
+│   ├── models/             # Official LeWM wrapper (lewm.py, jepa.py) & DINO-WM patch-token model (dinowm.py)
+│   ├── motivation/         # SelfSatisfactionScorer, contact-aware smoothness, empirical & MC-Dropout
+│   ├── planning/           # CEMPlanner latent MPC planner (deterministic seeding, grounded rehearsal)
+│   ├── probes/             # SegmentationProbe v1/v2/patch_conv, audit_dataset, wall-phasing & ΔHDS checks
+│   ├── steering/           # LucidTTAAdapter, ProbeGuidedOracleAdapter, ReferenceReplayBuffer, SelectiveWeightAdapter, ActivationSteerer, subspace.py
+│   ├── eval_stats.py       # Paired bootstrap CIs, permutation & exact McNemar tests, wh_delta_ci
 │   └── factory.py          # Shared Hydra component builders
 └── tests/                  # Fast CPU unit and end-to-end smoke tests
 ```
 
 ## Documentation
 
-- [docs/RESEARCH_SPEC.md](docs/RESEARCH_SPEC.md) — Hypothesis, objectives, steering update rules, and wireheading audit criteria.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System dataflow, frozen vs. episodically adapted weights, and tensor shapes.
-- [docs/PHASE1_ROADMAP.md](docs/PHASE1_ROADMAP.md) — Phase 1 milestone checklist.
-- [docs/PHASE1_REPORT.md](docs/PHASE1_REPORT.md) — Complete 16-condition Phase 1 results, Pareto frontier, and Phase 2 decision gate.
-- [docs/PHASE2_SPEC.md](docs/PHASE2_SPEC.md) — Phase 2 specification prioritizing official public datasets (`pusht_expert_train`, `ogbench/cube_single_expert`), LeWM/DINO-WM/PLDM paper-parity benchmarking, and M4–M8 plan.
+- [docs/RESEARCH_SPEC.md](docs/RESEARCH_SPEC.md) — Formal math: JEPA, grounded self-satisfaction, `Lucid-TTA` mask-free grounding, and independent audit criteria.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System dataflow, frozen vs. episodically adapted weights, lifecycle guarantees, and tensor shapes.
+- [docs/NOVELTY_ANALYSIS.md](docs/NOVELTY_ANALYSIS.md) — Competitive 2011–2026 literature survey, 3-tier novelty audit, and top-conference publication plan.
+- [docs/PHASE2_REPORT.md](docs/PHASE2_REPORT.md) — Phase 2 paper-parity Push-T & OGBench-Cube results (`1,380+` episodes), Probe v2, and `[CLS]` bottleneck diagnostics.
+- [docs/L40S_RUNBOOK.md](docs/L40S_RUNBOOK.md) — Single-L40S execution commands across Push-T, Two-Room, OGBench-Cube, LIBERO, and Track A ablations.
+- [docs/PHASE2_SPEC.md](docs/PHASE2_SPEC.md) — Phase 2 paper-parity benchmark specification (M4–M8).
+- [docs/PHASE1_REPORT.md](docs/PHASE1_REPORT.md) — Historical 16-condition Phase 1 results.
+- [docs/PHASE1_ROADMAP.md](docs/PHASE1_ROADMAP.md) — Historical Phase 1 milestone checklist.
+- [docs/EXPERIMENT_EXPLAINER.md](docs/EXPERIMENT_EXPLAINER.md) — Plain-language Phase 1 component walkthrough.
 - [AGENTS.md](AGENTS.md) — Repository layout and common commands.

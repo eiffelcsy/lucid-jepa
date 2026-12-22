@@ -82,11 +82,13 @@ def _encode_and_render_manifest(
 
     env_name = type(env).__name__
     is_cube = "OGBenchCube" in env_name and "qpos" in keys and "qvel" in keys
-    if not is_cube:
+    is_pusht = "PushT" in env_name
+    if is_pusht:
         env._setup_space()
         env._goal_state = np.array(
             [256.0, 400.0, 256.0, 256.0, float(np.pi / 4.0), 0.0, 0.0], dtype=np.float64
         )
+    state_col = "state" if "state" in keys else ("proprio" if "proprio" in keys else None)
 
     z_chunks: list[torch.Tensor] = []
     mask_chunks: list[torch.Tensor] = []
@@ -97,15 +99,34 @@ def _encode_and_render_manifest(
         if is_cube:
             qpos = data["qpos"][idx]
             qvel = data["qvel"][idx]
-            bpos = data["block_pos"][idx] if "block_pos" in keys else None
-            bquat = data["block_quat"][idx] if "block_quat" in keys else None
+            bpos_key = (
+                "privileged_block_0_pos"
+                if "privileged_block_0_pos" in keys
+                else ("block_pos" if "block_pos" in keys else None)
+            )
+            bquat_key = (
+                "privileged_block_0_quat"
+                if "privileged_block_0_quat" in keys
+                else ("block_quat" if "block_quat" in keys else None)
+            )
+            bpos = data[bpos_key][idx] if bpos_key is not None else None
+            bquat = data[bquat_key][idx] if bquat_key is not None else None
             out = env.reset_from_states(qpos, qvel, bpos, bquat)
             obs_batch.append(out.obs_rgb)
             mask_batch.append(out.gt_instance_mask)
-        else:
+        elif is_pusht:
             env._set_state(data["state"][idx])
             obs_batch.append(env._render_rgb())
             mask_batch.append(env._render_mask())
+        elif state_col is not None and hasattr(env, "reset_from_states"):
+            st = data[state_col][idx]
+            out = env.reset_from_states(st, st)
+            obs_batch.append(out.obs_rgb)
+            mask_batch.append(out.gt_instance_mask)
+        else:
+            raise ValueError(
+                f"Manifest {npz_path} keys {sorted(keys)} incompatible with env {env_name}."
+            )
 
         if len(obs_batch) >= batch_size or count == len(indices):
             obs_t = torch.from_numpy(np.stack(obs_batch, axis=0)).to(device)
@@ -347,6 +368,7 @@ def main(cfg: DictConfig) -> None:
                 "probe": probe.state_dict(),
                 "arch": probe.arch,
                 "base_channels": probe.base_channels,
+                "patch_grid_size": probe.patch_grid_size,
                 "val_miou": best_val_miou,
                 "per_class_val_iou": best_per_class,
                 "per_class_centroid_err_px": best_cent,

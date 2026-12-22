@@ -49,6 +49,7 @@ def sample_upstream_eval_indices(
     num_eval: int = 50,
     goal_offset_steps: int = 25,
     seed: int = 42,
+    valid_row_mask: np.ndarray | None = None,
 ) -> np.ndarray:
     """Replicate ``third_party/le-wm/eval.py`` lines 104–133 sampling bit-for-bit."""
     ep_arr = np.asarray(episode_idx).reshape(-1)
@@ -62,6 +63,8 @@ def sample_upstream_eval_indices(
     }
     max_start_per_row = np.array([max_start_idx_dict[e] for e in ep_arr.tolist()], dtype=np.int64)
     valid_mask = st_arr <= max_start_per_row
+    if valid_row_mask is not None:
+        valid_mask = valid_mask & np.asarray(valid_row_mask, dtype=bool).reshape(-1)
     valid_indices = np.nonzero(valid_mask)[0]
     if len(valid_indices) - 1 < num_eval:
         raise ValueError(
@@ -226,6 +229,8 @@ def _save_manifests_from_columns(
     max_train_episodes: int | None = None,
     max_val_episodes: int | None = None,
     action_scaler_override: ActionScaler | None = None,
+    min_goal_state_dist: float = 0.0,
+    goal_dist_key: str | None = None,
 ) -> dict[str, Any]:
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
@@ -243,6 +248,18 @@ def _save_manifests_from_columns(
     )
 
     row_map = _extract_flat_slice_map(ep_arr, st_arr)
+    valid_row_mask: np.ndarray | None = None
+    if min_goal_state_dist > 0.0 and goal_dist_key is not None and goal_dist_key in cols:
+        dist_arr = np.asarray(cols[goal_dist_key], dtype=np.float64)
+        valid_row_mask = np.zeros(len(ep_arr), dtype=bool)
+        for row_idx, (e, s) in enumerate(zip(ep_arr.tolist(), st_arr.tolist(), strict=True)):
+            g_row = row_map.get((int(e), int(s) + int(goal_offset_steps)))
+            if g_row is None:
+                continue
+            disp = float(np.linalg.norm(dist_arr[g_row] - dist_arr[row_idx]))
+            if disp >= float(min_goal_state_dist):
+                valid_row_mask[row_idx] = True
+
     all_eval_ep_ids: set[int] = set()
     eval_seed_files: dict[str, str] = {}
 
@@ -253,6 +270,7 @@ def _save_manifests_from_columns(
             num_eval=num_eval,
             goal_offset_steps=goal_offset_steps,
             seed=seed,
+            valid_row_mask=valid_row_mask,
         )
         chosen_eps = ep_arr[chosen_rows]
         chosen_starts = st_arr[chosen_rows]
@@ -363,13 +381,22 @@ def build_disjoint_manifests(
     split_seed: int = 0,
     max_train_episodes: int | None = None,
     max_val_episodes: int | None = None,
+    min_goal_state_dist: float = 0.0,
+    goal_dist_key: str | None = None,
 ) -> dict[str, Any]:
     """Build disjoint ``train``/``val``/``eval`` manifests from an HDF5 file."""
     reader = LeWMHDF5Reader(h5_path)
     cols = reader.read_columns(exclude_pixels=True)
     if "episode_idx" not in cols or "step_idx" not in cols or "action" not in cols:
         raise ValueError(f"HDF5 missing required columns. Found: {sorted(cols.keys())}")
-    state_key = "state" if "state" in cols else ("qpos" if "qpos" in cols else "state")
+    if "state" in cols:
+        state_key = "state"
+    elif "qpos" in cols:
+        state_key = "qpos"
+    elif "proprio" in cols:
+        state_key = "proprio"
+    else:
+        state_key = "state"
     extra_keys = tuple(
         k
         for k in (
@@ -382,6 +409,12 @@ def build_disjoint_manifests(
         )
         if k in cols and k != state_key
     )
+    resolved_dist_key = goal_dist_key
+    if resolved_dist_key is None and min_goal_state_dist > 0.0:
+        for cand in ("privileged_block_0_pos", "block_pos", state_key):
+            if cand in cols:
+                resolved_dist_key = cand
+                break
     return _save_manifests_from_columns(
         cols=cols,
         out_dir=out_dir,
@@ -396,6 +429,8 @@ def build_disjoint_manifests(
         extra_keys=extra_keys,
         max_train_episodes=max_train_episodes,
         max_val_episodes=max_val_episodes,
+        min_goal_state_dist=min_goal_state_dist,
+        goal_dist_key=resolved_dist_key,
     )
 
 
@@ -485,6 +520,7 @@ def load_ogbench_npz_to_manifests(
     max_val_episodes: int | None = 20,
     cube_qpos_slice: slice = slice(14, 17),
     cube_quat_slice: slice = slice(17, 21),
+    min_goal_state_dist: float = 0.0,
 ) -> dict[str, Any]:
     """Convert a lightweight OGBench state-only ``.npz`` dataset to disjoint manifests.
 
@@ -564,4 +600,6 @@ def load_ogbench_npz_to_manifests(
         extra_keys=extra_keys,
         max_train_episodes=max_train_episodes,
         max_val_episodes=max_val_episodes,
+        min_goal_state_dist=min_goal_state_dist,
+        goal_dist_key="block_pos" if "block_pos" in cols else None,
     )

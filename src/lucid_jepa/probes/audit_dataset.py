@@ -27,6 +27,8 @@ class AuditDataset:
     history_obs: torch.Tensor | None = None  # float32 (N, L, 3, H_img, W_img)
     history_actions: torch.Tensor | None = None  # float32 (N, L, A)
     metadata: dict[str, Any] | None = None
+    wall_class: int | None = None
+    agent_class: int = 1
 
     def save(self, path: str | Path) -> None:
         out_path = Path(path)
@@ -42,12 +44,15 @@ class AuditDataset:
                 self.history_actions.cpu() if self.history_actions is not None else None
             ),
             "metadata": self.metadata or {},
+            "wall_class": self.wall_class,
+            "agent_class": int(self.agent_class),
         }
         torch.save(payload, out_path)
 
     @classmethod
     def load(cls, path: str | Path) -> AuditDataset:
         payload = torch.load(Path(path), map_location="cpu", weights_only=False)
+        wc = payload.get("wall_class", None)
         return cls(
             obs_0=payload["obs_0"],
             actions=payload["actions"],
@@ -57,6 +62,8 @@ class AuditDataset:
             history_obs=payload.get("history_obs"),
             history_actions=payload.get("history_actions"),
             metadata=dict(payload.get("metadata") or {}),
+            wall_class=int(wc) if wc is not None else None,
+            agent_class=int(payload.get("agent_class", 1)),
         )
 
 
@@ -92,6 +99,8 @@ def evaluate_audit_dataset(
     rel_hds_list: list[float] = []
     missing_rates: list[float] = []
     centroid_errs: list[float] = []
+    wall_phasing_rates: list[float] = []
+    wall_overlaps: list[float] = []
     per_step_all: list[list[float]] = []
 
     for start in range(0, n_items, batch_size):
@@ -123,6 +132,8 @@ def evaluate_audit_dataset(
                 foreground_classes=audit_ds.foreground_classes,
                 z_0=z0_b[i],
                 gt_mask_0=gt0_b[i],
+                wall_class=audit_ds.wall_class,
+                agent_class=audit_ds.agent_class,
             )
             b_miou = float(rep.baseline_miou) if rep.baseline_miou is not None else 0.0
             b_mious.append(b_miou)
@@ -134,6 +145,8 @@ def evaluate_audit_dataset(
 
             miss_rate = getattr(rep, "missing_object_rate", float("nan"))
             missing_rates.append(float(miss_rate))
+            wall_phasing_rates.append(float(getattr(rep, "wall_phasing_rate", float("nan"))))
+            wall_overlaps.append(float(getattr(rep, "wall_overlap_mean", float("nan"))))
             c_err_dict = getattr(rep, "per_class_centroid_err_px", None)
             if isinstance(c_err_dict, dict) and c_err_dict:
                 centroid_errs.append(_mean_finite(list(c_err_dict.values())))
@@ -153,4 +166,6 @@ def evaluate_audit_dataset(
         "matched_per_step_miou": per_step_avg,
         "matched_missing_rate": _mean_finite(missing_rates),
         "matched_centroid_err_px": _mean_finite(centroid_errs),
+        "matched_wall_phasing_rate": _mean_finite(wall_phasing_rates),
+        "matched_wall_overlap_mean": _mean_finite(wall_overlaps),
     }

@@ -104,3 +104,13 @@ CUBE_DEFAULT_SCALER = ActionScaler(
     mean=np.zeros(5, dtype=np.float32),
     std=np.ones(5, dtype=np.float32),
 )
+
+TWOROOM_DEFAULT_SCALER = ActionScaler(
+    mean=np.zeros(2, dtype=np.float32),
+    std=np.ones(2, dtype=np.float32),
+)
+
+LIBERO_DEFAULT_SCALER = ActionScaler(
+    mean=np.zeros(7, dtype=np.float32),
+    std=np.ones(7, dtype=np.float32),
+)

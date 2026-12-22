@@ -48,6 +48,30 @@ def _encode_batched(
     return torch.cat(outs, dim=0).reshape(*orig_shape, world_model.latent_dim)
 
 
+def _reset_manifest_row(env, data, keys: set[str], row_idx: int, goal_row_idx: int):
+    """Reset any supported environment to ``row_idx`` with goal at ``goal_row_idx``."""
+    env_name = type(env).__name__
+    if "OGBenchCube" in env_name and "qpos" in keys and "qvel" in keys:
+        bpos_key = (
+            "privileged_block_0_pos"
+            if "privileged_block_0_pos" in keys
+            else ("block_pos" if "block_pos" in keys else None)
+        )
+        bquat_key = (
+            "privileged_block_0_quat"
+            if "privileged_block_0_quat" in keys
+            else ("block_quat" if "block_quat" in keys else None)
+        )
+        t_pos = data[bpos_key][goal_row_idx] if bpos_key is not None else None
+        t_quat = data[bquat_key][goal_row_idx] if bquat_key is not None else None
+        return env.reset_from_states(data["qpos"][row_idx], data["qvel"][row_idx], t_pos, t_quat)
+
+    state_key = "state" if "state" in keys else ("proprio" if "proprio" in keys else None)
+    if state_key is None:
+        raise ValueError(f"Manifest keys {sorted(keys)} missing state/proprio/qpos.")
+    return env.reset_from_states(data[state_key][row_idx], data[state_key][goal_row_idx])
+
+
 def _collect_manifest_pairs(
     env,
     world_model: JEPAWorldModel,
@@ -61,9 +85,9 @@ def _collect_manifest_pairs(
 ) -> dict[str, torch.Tensor]:
     """Build expert ``tau+``, perturbed ``tau-``, and H-step physics anchors from a manifest."""
     data = np.load(npz_path)
+    keys = set(data.files)
     ep_idx = data["episode_idx"].reshape(-1)
     st_idx = data["step_idx"].reshape(-1)
-    states = data["state"]
     raw_actions = data["action"]
 
     rng = np.random.default_rng(seed)
@@ -79,11 +103,6 @@ def _collect_manifest_pairs(
     pos_act_l, neg_act_l = [], []
     anc_obs_seq_l, anc_act_l, anc_nxt_seq_l = [], [], []
 
-    env._setup_space()
-    env._goal_state = np.array(
-        [256.0, 400.0, 256.0, 256.0, float(np.pi / 4.0), 0.0, 0.0], dtype=np.float64
-    )
-
     for i in range(num_pairs):
         rows, ep_len = ep_rows[i % len(ep_rows)]
         t0 = int(rng.integers(0, ep_len - span))
@@ -94,8 +113,9 @@ def _collect_manifest_pairs(
         neg_acts = []
         obs_seq = []
 
-        env._set_state(states[rows[t0]])
-        obs_seq.append(env._render_rgb())
+        init_out = _reset_manifest_row(env, data, keys, int(rows[t0]), int(rows[t_goal]))
+        goal_obs, _ = env.get_goal_observation()
+        obs_seq.append(init_out.obs_rgb)
 
         for k in range(horizon):
             ts = t0 + k * action_block
@@ -110,8 +130,7 @@ def _collect_manifest_pairs(
             step_out = env.step(norm_blk)
             obs_seq.append(step_out.obs_rgb)
 
-        env._set_state(states[rows[t_goal]])
-        goal_obs_l.append(env._render_rgb())
+        goal_obs_l.append(goal_obs)
         init_obs_l.append(obs_seq[0])
         pos_act_l.append(np.stack(pos_acts, axis=0))
         neg_act_l.append(np.stack(neg_acts, axis=0))

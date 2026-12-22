@@ -1,5 +1,8 @@
 goal_weight: 1.0
 smoothness_weight: 0.1
+smoothness_mode: l2
+smoothness_huber_delta: 1.0
+smoothness_trim_k: 1
 plausibility_weight: 0.05
 gamma: 0.95
 plausibility_threshold: 1.5

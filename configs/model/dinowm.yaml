@@ -1,0 +1,11 @@
+arch: dinowm
+img_size: 224
+patch_size: 14
+patch_dim: 64
+history_size: 3
+encoder_depth: 2
+predictor_depth: 2
+num_heads: 4
+dropout: 0.1
+sigreg_weight: 0.0
+stop_grad: true

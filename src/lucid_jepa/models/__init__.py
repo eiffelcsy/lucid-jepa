@@ -1,3 +1,4 @@
+from lucid_jepa.models.dinowm import DINOWMWorldModel, PatchARPredictor, build_dinowm
 from lucid_jepa.models.jepa import JEPAWorldModel
 from lucid_jepa.models.lewm import (
     MLP,
@@ -15,11 +16,14 @@ from lucid_jepa.models.lewm import (
 __all__ = [
     "ARPredictor",
     "ConditionalBlock",
+    "DINOWMWorldModel",
     "Embedder",
     "JEPAWorldModel",
     "MLP",
+    "PatchARPredictor",
     "SIGReg",
     "UpstreamJEPA",
+    "build_dinowm",
     "build_lewm_vit_encoder",
     "build_official_lewm",
     "get_lewm_repo_dir",

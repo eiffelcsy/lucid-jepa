@@ -1,0 +1,11 @@
+kind: oracle_tta
+target_modules:
+  - action_encoder
+  - adaLN_modulation
+rank: 4
+alpha: 1.0
+lr: 1.0e-2
+weight_decay: 1.0e-2
+protected_basis_path: null
+cons_weight: 0.5
+obs_weight: 0.5

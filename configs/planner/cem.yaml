@@ -11,3 +11,5 @@ momentum: 0.1
 warm_start: true
 mc_dropout_weight: 0.0
 mc_dropout_samples: 4
+grounding_weight: 0.0
+grounded_proposal_rehearsal: false

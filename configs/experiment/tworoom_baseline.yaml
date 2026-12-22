@@ -1,0 +1,47 @@
+# @package _global_
+defaults:
+  - override /env: tworoom
+  - override /model: lewm
+  - override /motivation: composite
+  - override /steering: none
+  - override /planner: cem
+  - override /probe: segmentation_v2
+
+device: auto
+
+motivation:
+  goal_weight: 1.0
+  smoothness_weight: 0.0
+  plausibility_weight: 0.0
+  gamma: 1.0
+  terminal_only: true
+
+planner:
+  horizon: 5
+  receding_horizon: 5
+  num_samples: 300
+  num_elites: 30
+  num_iterations: 30
+  action_low: -5.0
+  action_high: 5.0
+  init_std: 1.0
+  min_std: 0.05
+  momentum: 0.0
+  warm_start: false
+
+eval:
+  lewm_hf_dir: checkpoints/lewm-tworooms
+  probe_checkpoint_path: checkpoints/tworoom_probe_v2.pt
+  manifest_path: data/tworoom_manifests/eval_seed_42.npz
+  use_history: true
+  num_episodes: 50
+  max_steps: 10
+  audit_horizon: 5
+  audit_start_step: 2
+  episodic_steer_steps: 0
+  satisfaction_weight: 0.0
+
+wandb:
+  mode: disabled
+  project: lucid-jepa
+  run_name: tworoom_baseline

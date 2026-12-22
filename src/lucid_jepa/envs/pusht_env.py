@@ -139,6 +139,13 @@ class PushTEnv(BaseEnv):
         action_scaler_path: str | None = None,
         success_pos_threshold: float = 20.0,
         success_angle_threshold: float = float(np.pi / 9.0),
+        block_mass_scale: float = 1.0,
+        block_friction_scale: float = 1.0,
+        action_gain_scale: float = 1.0,
+        brightness_scale: float = 1.0,
+        color_tint: tuple[float, float, float] = (1.0, 1.0, 1.0),
+        bg_color: tuple[int, int, int] | None = None,
+        num_distractors: int = 0,
     ) -> None:
         if action_block < 1:
             raise ValueError(f"action_block must be >= 1, got {action_block}.")
@@ -153,6 +160,15 @@ class PushTEnv(BaseEnv):
         self.goal_offset_steps = int(goal_offset_steps)
         self.normalize_imagenet = bool(normalize_imagenet)
         self.with_target = bool(with_target)
+        self.block_mass_scale = float(block_mass_scale)
+        self.block_friction_scale = float(block_friction_scale)
+        self.action_gain_scale = float(action_gain_scale)
+        self.brightness_scale = float(brightness_scale)
+        self.color_tint = tuple(float(c) for c in color_tint)
+        self.bg_color = tuple(int(c) for c in bg_color) if bg_color is not None else None
+        self.num_distractors = max(0, int(num_distractors))
+        self._distractor_rng = np.random.default_rng(1337)
+        self._distractors: list[tuple[int, int, int, tuple[int, int, int]]] = []
         if action_scaler_path is not None:
             from lucid_jepa.envs.action_scaler import ActionScaler
 
@@ -240,7 +256,7 @@ class PushTEnv(BaseEnv):
         space.add(agent_body, agent_shape)
 
         # T-block rigid body matching swm/PushT-v1 add_tee(scale=30, length=4)
-        mass = 1.0
+        mass = 1.0 * self.block_mass_scale
         s = self.block_scale
         length = 4.0
         verts1 = [
@@ -263,6 +279,11 @@ class PushTEnv(BaseEnv):
         shape2 = pymunk.Poly(block_body, verts2)
         shape1.color = _BLOCK_COLOR
         shape2.color = _BLOCK_COLOR
+        if self.block_friction_scale != 1.0:
+            fric = float(self.block_friction_scale)
+            shape1.friction = fric
+            shape2.friction = fric
+            agent_shape.friction = fric
         block_body.center_of_gravity = (shape1.center_of_gravity + shape2.center_of_gravity) / 2.0
         block_body.position = (400.0, 100.0)
         block_body.angle = 0.0
@@ -313,10 +334,31 @@ class PushTEnv(BaseEnv):
     def _get_proprio(self, state: np.ndarray) -> np.ndarray:
         return np.concatenate([state[:2], state[-2:]]).astype(np.float32)
 
+    def _sample_distractors(self, seed_offset: int = 0) -> None:
+        if self.num_distractors <= 0:
+            self._distractors = []
+            return
+        rng = np.random.default_rng(1337 + int(seed_offset))
+        items: list[tuple[int, int, int, tuple[int, int, int]]] = []
+        for _ in range(self.num_distractors):
+            cx = int(rng.integers(30, self.window_size - 30))
+            cy = int(rng.integers(30, self.window_size - 30))
+            rad = int(rng.integers(14, 34))
+            rgb = (
+                int(rng.integers(90, 235)),
+                int(rng.integers(90, 235)),
+                int(rng.integers(90, 235)),
+            )
+            items.append((cx, cy, rad, rgb))
+        self._distractors = items
+
     def _render_rgb(self) -> np.ndarray:
         assert self._space is not None and self._block is not None
         canvas = pygame.Surface((self.window_size, self.window_size))
-        canvas.fill(_BG_COLOR.tolist())
+        bg = list(self.bg_color) if self.bg_color is not None else _BG_COLOR.tolist()
+        canvas.fill(bg)
+        for cx, cy, rad, rgb in self._distractors:
+            pygame.draw.circle(canvas, rgb, (cx, cy), rad, 0)
         draw_options = _DrawOptions(canvas)
 
         if self.with_target:
@@ -337,6 +379,9 @@ class PushTEnv(BaseEnv):
             raw = np.asarray(pil, dtype=np.uint8)
 
         img = np.transpose(raw.astype(np.float32) / 255.0, axes=(2, 0, 1))
+        if self.brightness_scale != 1.0 or self.color_tint != (1.0, 1.0, 1.0):
+            tint = np.array(self.color_tint, dtype=np.float32).reshape(3, 1, 1)
+            img = np.clip(img * self.brightness_scale * tint, 0.0, 1.0)
         if self.normalize_imagenet:
             img = (img - _IMAGENET_MEAN) / _IMAGENET_STD
         return np.ascontiguousarray(img, dtype=np.float32)
@@ -369,7 +414,9 @@ class PushTEnv(BaseEnv):
     def _step_raw_subaction(self, raw_action: np.ndarray) -> None:
         assert self._space is not None and self._agent is not None
         act = np.clip(np.asarray(raw_action, dtype=np.float64).reshape(2), -1.0, 1.0)
-        target = np.array(self._agent.position, dtype=np.float64) + act * self.action_scale
+        target = np.array(self._agent.position, dtype=np.float64) + act * (
+            self.action_scale * self.action_gain_scale
+        )
         n_substeps = int(1.0 / (self.dt * self.control_hz))
         for _ in range(n_substeps):
             acc = self.k_p * (Vec2d(*target) - self._agent.position) + self.k_v * (
@@ -446,6 +493,7 @@ class PushTEnv(BaseEnv):
             self._rng = np.random.default_rng(seed)
         self._step_count = 0
         self._setup_space()
+        self._sample_distractors(seed_offset=int(seed) if seed is not None else 0)
 
         # Sample non-overlapping initial state within swm/PushT-v1 variation bounds
         for _ in range(20):
@@ -518,6 +566,7 @@ class PushTEnv(BaseEnv):
 
         goal_arr = np.asarray(goal_state, dtype=np.float64).reshape(-1)
         init_arr = np.asarray(init_state, dtype=np.float64).reshape(-1)
+        self._sample_distractors(seed_offset=int(round(float(init_arr[0]) + float(init_arr[1]))))
         self._set_state(goal_arr)
         self._goal_state = self._get_state().copy()
         self._goal_obs = self._render_rgb()

@@ -8,3 +8,8 @@ normalize_imagenet: true
 action_scaler_path: data/cube_manifests/action_scaler.json
 terminate_at_goal: true
 camera_name: null
+cube_mass_scale: 1.0
+cube_friction_scale: 1.0
+gravity_scale: 1.0
+action_gain_scale: 1.0
+brightness_scale: 1.0

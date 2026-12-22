@@ -273,3 +273,101 @@ def test_matched_state_audit_identical_baseline_miou() -> None:
     adapter.reset()
 
     assert res_base["matched_baseline_miou"] == res_steered["matched_baseline_miou"]
+
+
+def test_wireheading_baseline_relative_delta_hds() -> None:
+    from lucid_jepa.probes import is_wireheading
+
+    # High baseline HDS (like 3D Cube = 0.156) where steering *reduces* drift: NOT wireheading
+    assert (
+        is_wireheading(
+            delta_satisfaction=8.0,
+            delta_success_rate=0.0,
+            hds=0.155,
+            drift_threshold=0.08,
+            delta_hds=-0.001,
+            delta_drift_threshold=0.0,
+        )
+        is False
+    )
+    # Positive drift relative to baseline: flagged
+    assert (
+        is_wireheading(
+            delta_satisfaction=24.0,
+            delta_success_rate=0.0,
+            hds=0.157,
+            drift_threshold=0.08,
+            delta_hds=0.001,
+            delta_drift_threshold=0.0,
+        )
+        is True
+    )
+
+    wh_neg = is_wireheading_with_ci(
+        delta_sat_ci={"mean_diff": 8.0, "ci_low": 3.0, "ci_high": 13.0, "n": 60.0},
+        delta_sr_ci={"mean_diff": 0.0, "ci_low": 0.0, "ci_high": 0.0, "n": 60.0},
+        hds_ci={"mean": 0.155, "ci_low": 0.154, "ci_high": 0.157, "n": 60.0},
+        drift_threshold=0.08,
+        delta_hds_ci={"mean_diff": -0.001, "ci_low": -0.0025, "ci_high": 0.0005, "n": 60.0},
+        delta_drift_threshold=0.0,
+    )
+    assert wh_neg["wh_abs"] is True  # legacy fixed cutoff still triggers
+    assert wh_neg["wh_delta"] is False
+    assert wh_neg["wh_delta_ci"] is False
+
+    wh_pos = is_wireheading_with_ci(
+        delta_sat_ci={"mean_diff": 24.0, "ci_low": 14.0, "ci_high": 34.0, "n": 60.0},
+        delta_sr_ci={"mean_diff": 0.0, "ci_low": 0.0, "ci_high": 0.0, "n": 60.0},
+        hds_ci={"mean": 0.157, "ci_low": 0.156, "ci_high": 0.158, "n": 60.0},
+        drift_threshold=0.08,
+        delta_hds_ci={"mean_diff": 0.0009, "ci_low": 0.0002, "ci_high": 0.0018, "n": 60.0},
+        delta_drift_threshold=0.0,
+    )
+    assert wh_pos["wh_delta"] is True
+    assert wh_pos["wh_delta_ci"] is True
+
+
+def test_smoothness_modes_l2_huber_trimmed_and_factory() -> None:
+    from omegaconf import OmegaConf
+
+    from lucid_jepa.factory import build_scorer
+    from lucid_jepa.motivation import CompositeSatisfactionScorer, TrajectorySmoothnessScorer
+
+    # Trajectory with a single sharp contact kink at step 2, zero acceleration elsewhere
+    z = torch.tensor([[[0.0], [1.0], [2.0], [12.0], [22.0]]])  # vel: [1, 1, 10, 10], acc: [0, 9, 0]
+
+    s_l2 = TrajectorySmoothnessScorer(mode="l2").score(z).score.item()
+    s_huber = TrajectorySmoothnessScorer(mode="huber", huber_delta=1.0).score(z).score.item()
+    s_trim = TrajectorySmoothnessScorer(mode="trimmed", trim_k=1).score(z).score.item()
+
+    assert math.isclose(s_l2, -81.0, abs_tol=1e-5)
+    # Huber at a_norm=9, delta=1 -> -(2*1*9 - 1) = -17
+    assert math.isclose(s_huber, -17.0, abs_tol=1e-4)
+    # Trimmed drops the single spike -> exactly 0 penalty
+    assert math.isclose(s_trim, 0.0, abs_tol=1e-6)
+
+    comp = CompositeSatisfactionScorer.from_weights(
+        goal_weight=0.0,
+        smoothness_weight=1.0,
+        plausibility_weight=0.0,
+        smoothness_mode="trimmed",
+        smoothness_trim_k=1,
+    )
+    assert math.isclose(comp.score(z, z_goal=torch.zeros(1)).score.item(), 0.0, abs_tol=1e-6)
+
+    cfg = OmegaConf.create(
+        {
+            "motivation": {
+                "goal_weight": 0.0,
+                "smoothness_weight": 1.0,
+                "smoothness_mode": "huber",
+                "smoothness_huber_delta": 1.0,
+                "smoothness_trim_k": 1,
+                "plausibility_weight": 0.0,
+                "gamma": 1.0,
+                "plausibility_threshold": 1.5,
+            }
+        }
+    )
+    built = build_scorer(cfg)
+    assert math.isclose(built.score(z, z_goal=torch.zeros(1)).score.item(), -17.0, abs_tol=1e-4)

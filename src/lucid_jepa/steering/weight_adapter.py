@@ -82,14 +82,15 @@ class SelectiveWeightAdapter(LatentSteerer):
             self.reset()
 
         target_layers: dict[str, nn.Linear] = {}
-        for name, module in model.lewm.named_modules():
+        root = getattr(model, "lewm", model)
+        for name, module in root.named_modules():
             if isinstance(module, nn.Linear) and any(tok in name for tok in self.target_modules):
                 target_layers[name] = module
 
         if not target_layers:
             raise ValueError(
                 f"No nn.Linear layers matched target_modules={self.target_modules} "
-                "inside model.lewm."
+                f"inside {type(root).__name__}."
             )
 
         self._model = model
@@ -123,6 +124,29 @@ class SelectiveWeightAdapter(LatentSteerer):
 
     def _adapter_for(self, name: str) -> _LoRAPair:
         return self._adapters[name.replace(".", "__")]  # type: ignore[return-value]
+
+    def _install_lora_hooks(self) -> list[torch.utils.hooks.RemovableHandle]:
+        """Attach differentiable LoRA forward hooks onto targeted linear layers."""
+        handles: list[torch.utils.hooks.RemovableHandle] = []
+        for name, module in self._target_layers.items():
+            base_w = self._base_weights[name]
+            adapter = self._adapter_for(name)
+
+            def _make_hook(frozen_base: torch.Tensor, lora: _LoRAPair):
+                def _hook(
+                    mod: nn.Module,
+                    inputs: tuple[torch.Tensor, ...],
+                    output: torch.Tensor,
+                ) -> torch.Tensor:
+                    del output
+                    assert isinstance(mod, nn.Linear)
+                    eff_w = frozen_base + lora.delta_weight()
+                    return F.linear(inputs[0], eff_w, mod.bias)
+
+                return _hook
+
+            handles.append(module.register_forward_hook(_make_hook(base_w, adapter)))
+        return handles
 
     def delta_weight(self, name: str) -> torch.Tensor:
         """Return the current low-rank delta weight matrix for ``name``."""
@@ -192,28 +216,7 @@ class SelectiveWeightAdapter(LatentSteerer):
         adapter_params = list(self._adapters.parameters())
         optimizer = torch.optim.Adam(adapter_params, lr=self.lr)
 
-        handles: list[torch.utils.hooks.RemovableHandle] = []
-        for name, module in self._target_layers.items():
-            base_w = self._base_weights[name]
-            adapter = self._adapter_for(name)
-
-            def _make_hook(
-                frozen_base: torch.Tensor,
-                lora: _LoRAPair,
-            ):
-                def _hook(
-                    mod: nn.Module,
-                    inputs: tuple[torch.Tensor, ...],
-                    output: torch.Tensor,
-                ) -> torch.Tensor:
-                    del output
-                    assert isinstance(mod, nn.Linear)
-                    eff_w = frozen_base + lora.delta_weight()
-                    return F.linear(inputs[0], eff_w, mod.bias)
-
-                return _hook
-
-            handles.append(module.register_forward_hook(_make_hook(base_w, adapter)))
+        handles = self._install_lora_hooks()
 
         last_pred = 0.0
         last_sat = 0.0
@@ -297,25 +300,7 @@ class SelectiveWeightAdapter(LatentSteerer):
         opt_cls = torch.optim.AdamW if use_adamw else torch.optim.Adam
         optimizer = opt_cls(adapter_params, lr=self.lr)
 
-        handles: list[torch.utils.hooks.RemovableHandle] = []
-        for name, module in self._target_layers.items():
-            base_w = self._base_weights[name]
-            adapter = self._adapter_for(name)
-
-            def _make_hook(frozen_base: torch.Tensor, lora: _LoRAPair):
-                def _hook(
-                    mod: nn.Module,
-                    inputs: tuple[torch.Tensor, ...],
-                    output: torch.Tensor,
-                ) -> torch.Tensor:
-                    del output
-                    assert isinstance(mod, nn.Linear)
-                    eff_w = frozen_base + lora.delta_weight()
-                    return F.linear(inputs[0], eff_w, mod.bias)
-
-                return _hook
-
-            handles.append(module.register_forward_hook(_make_hook(base_w, adapter)))
+        handles = self._install_lora_hooks()
 
         def _compute_anchor_and_pref(
             za_obs: torch.Tensor,
@@ -413,7 +398,10 @@ class SelectiveWeightAdapter(LatentSteerer):
                         self._adapter_for(name).delta_weight().square().sum()
                         for name in self._target_layers
                     )
-                    total_loss = pred_loss + beta * bpr_loss + self.weight_decay * reg_loss
+                    if beta == 0.0:
+                        total_loss = pred_loss + self.weight_decay * reg_loss
+                    else:
+                        total_loss = pred_loss + beta * bpr_loss + self.weight_decay * reg_loss
                     total_loss.backward()
                     optimizer.step()
 
@@ -435,16 +423,21 @@ class SelectiveWeightAdapter(LatentSteerer):
                         )
                         v_mse = float(vp.item())
                         v_acc = float(va.item())
-                    # Early-stop checkpoint gating: never accept degraded anchor MSE
-                    if v_mse <= base_val_mse * anchor_mse_tolerance:
-                        if v_acc > best_score or (v_acc == best_score and v_mse < best_val_mse):
-                            best_score = v_acc
-                            best_val_mse = v_mse
-                            best_val_acc = v_acc
-                            best_adapter_state = {
-                                k: v.detach().clone()
-                                for k, v in self._adapters.state_dict().items()
-                            }
+                    # Early-stop checkpoint gating: never accept degraded anchor MSE.
+                    # For beta == 0.0 (pure multi-step anchor control), select strictly by v_mse.
+                    if beta == 0.0:
+                        improved = v_mse < best_val_mse
+                    else:
+                        improved = (v_mse <= base_val_mse * anchor_mse_tolerance) and (
+                            v_acc > best_score or (v_acc == best_score and v_mse < best_val_mse)
+                        )
+                    if improved:
+                        best_score = v_acc
+                        best_val_mse = v_mse
+                        best_val_acc = v_acc
+                        best_adapter_state = {
+                            k: v.detach().clone() for k, v in self._adapters.state_dict().items()
+                        }
 
             if best_adapter_state is not None:
                 self._adapters.load_state_dict(best_adapter_state, strict=True)

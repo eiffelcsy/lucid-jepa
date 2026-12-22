@@ -1,5 +1,8 @@
 # Phase 1 Roadmap
 
+> [!NOTE]
+> Completed Phase 1 milestone checklist. For subsequent Phase 2 results and the Phase 3 mask-free grounded steering roadmap (`Lucid-TTA`), see [PHASE2_REPORT.md](PHASE2_REPORT.md), [NOVELTY_ANALYSIS.md](NOVELTY_ANALYSIS.md), and [L40S_RUNBOOK.md](L40S_RUNBOOK.md).
+
 Single-GPU mechanism validation on a lightweight LeWM-style JEPA (~15M params) before scaling to OGBench-Cube / ManiSkill3.
 
 ## M0 — Scaffold & Dummy Smoke Test

@@ -68,10 +68,15 @@ eval:
   probe_checkpoint_path: null
   adapter_checkpoint_path: null
   lewm_hf_dir: null
+  dinowm_ckpt_path: null
+  ref_buffer_path: null
+  baseline_hds: null
   manifest_path: null
   audit_dataset_path: null
   episode_records_path: null
   use_history: false
+  use_subgoals: false
+  subgoal_switch_thresh: 0.0
   output_json: null
   baseline_satisfaction: null
   baseline_success_rate: null

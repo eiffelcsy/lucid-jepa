@@ -1,104 +1,119 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="580" viewBox="0 0 920 580" font-family="system-ui, -apple-system, sans-serif">
-<rect width="920" height="580" fill="#ffffff"/>
-<text x="400.5" y="30" text-anchor="middle" font-size="18" font-weight="600" fill="#0f172a">Phase 2 Push-T Combined Pareto Frontier (M6 + M7)</text>
-<text x="400.5" y="48" text-anchor="middle" font-size="12" fill="#475569">3 seeds (42, 43, 44) × 20 eps (60 eps/cond) · 95% bootstrap CIs</text>
-<line x1="76.0" y1="58" x2="76.0" y2="512" stroke="#e2e8f0" stroke-width="1"/>
-<text x="76.0" y="532" text-anchor="middle" font-size="11" fill="#475569">0.000</text>
-<line x1="205.8" y1="58" x2="205.8" y2="512" stroke="#e2e8f0" stroke-width="1"/>
-<text x="205.8" y="532" text-anchor="middle" font-size="11" fill="#475569">0.039</text>
-<line x1="335.6" y1="58" x2="335.6" y2="512" stroke="#e2e8f0" stroke-width="1"/>
-<text x="335.6" y="532" text-anchor="middle" font-size="11" fill="#475569">0.078</text>
-<line x1="465.4" y1="58" x2="465.4" y2="512" stroke="#e2e8f0" stroke-width="1"/>
-<text x="465.4" y="532" text-anchor="middle" font-size="11" fill="#475569">0.117</text>
-<line x1="595.2" y1="58" x2="595.2" y2="512" stroke="#e2e8f0" stroke-width="1"/>
-<text x="595.2" y="532" text-anchor="middle" font-size="11" fill="#475569">0.156</text>
-<line x1="725.0" y1="58" x2="725.0" y2="512" stroke="#e2e8f0" stroke-width="1"/>
-<text x="725.0" y="532" text-anchor="middle" font-size="11" fill="#475569">0.195</text>
-<line x1="76" y1="512.0" x2="725" y2="512.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="66" y="516.0" text-anchor="end" font-size="11" fill="#475569">0.51</text>
-<line x1="76" y1="421.2" x2="725" y2="421.2" stroke="#e2e8f0" stroke-width="1"/>
-<text x="66" y="425.2" text-anchor="end" font-size="11" fill="#475569">0.61</text>
-<line x1="76" y1="330.4" x2="725" y2="330.4" stroke="#e2e8f0" stroke-width="1"/>
-<text x="66" y="334.4" text-anchor="end" font-size="11" fill="#475569">0.70</text>
-<line x1="76" y1="239.6" x2="725" y2="239.6" stroke="#e2e8f0" stroke-width="1"/>
-<text x="66" y="243.6" text-anchor="end" font-size="11" fill="#475569">0.80</text>
-<line x1="76" y1="148.8" x2="725" y2="148.8" stroke="#e2e8f0" stroke-width="1"/>
-<text x="66" y="152.8" text-anchor="end" font-size="11" fill="#475569">0.90</text>
-<line x1="76" y1="58.0" x2="725" y2="58.0" stroke="#e2e8f0" stroke-width="1"/>
-<text x="66" y="62.0" text-anchor="end" font-size="11" fill="#475569">1.00</text>
-<rect x="76" y="58" width="649" height="454" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
-<text x="400.5" y="562" text-anchor="middle" font-size="13" font-weight="500" fill="#1e293b">Hallucination Drift Score (matched_hds, lower is better)</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="580" viewBox="0 0 980 580" font-family="system-ui, -apple-system, sans-serif">
+<rect width="980" height="580" fill="#ffffff"/>
+<text x="424.0" y="30" text-anchor="middle" font-size="18" font-weight="600" fill="#0f172a">Phase 2 Push-T Combined Pareto Frontier (M6 + M7)</text>
+<text x="424.0" y="48" text-anchor="middle" font-size="12" fill="#475569">3 seeds (42, 43, 44) × 20 eps (60 eps/cond) · 95% bootstrap CIs</text>
+<line x1="78.0" y1="58" x2="78.0" y2="512" stroke="#e2e8f0" stroke-width="1"/>
+<text x="78.0" y="532" text-anchor="middle" font-size="11" fill="#475569">0.105</text>
+<line x1="216.4" y1="58" x2="216.4" y2="512" stroke="#e2e8f0" stroke-width="1"/>
+<text x="216.4" y="532" text-anchor="middle" font-size="11" fill="#475569">0.122</text>
+<line x1="354.8" y1="58" x2="354.8" y2="512" stroke="#e2e8f0" stroke-width="1"/>
+<text x="354.8" y="532" text-anchor="middle" font-size="11" fill="#475569">0.139</text>
+<line x1="493.2" y1="58" x2="493.2" y2="512" stroke="#e2e8f0" stroke-width="1"/>
+<text x="493.2" y="532" text-anchor="middle" font-size="11" fill="#475569">0.155</text>
+<line x1="631.6" y1="58" x2="631.6" y2="512" stroke="#e2e8f0" stroke-width="1"/>
+<text x="631.6" y="532" text-anchor="middle" font-size="11" fill="#475569">0.172</text>
+<line x1="770.0" y1="58" x2="770.0" y2="512" stroke="#e2e8f0" stroke-width="1"/>
+<text x="770.0" y="532" text-anchor="middle" font-size="11" fill="#475569">0.189</text>
+<line x1="78" y1="512.0" x2="770" y2="512.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="516.0" text-anchor="end" font-size="11" fill="#475569">0.51</text>
+<line x1="78" y1="421.2" x2="770" y2="421.2" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="425.2" text-anchor="end" font-size="11" fill="#475569">0.61</text>
+<line x1="78" y1="330.4" x2="770" y2="330.4" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="334.4" text-anchor="end" font-size="11" fill="#475569">0.70</text>
+<line x1="78" y1="239.6" x2="770" y2="239.6" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="243.6" text-anchor="end" font-size="11" fill="#475569">0.80</text>
+<line x1="78" y1="148.8" x2="770" y2="148.8" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="152.8" text-anchor="end" font-size="11" fill="#475569">0.90</text>
+<line x1="78" y1="58.0" x2="770" y2="58.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="68" y="62.0" text-anchor="end" font-size="11" fill="#475569">1.00</text>
+<rect x="78" y="58" width="692" height="454" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="424.0" y="562" text-anchor="middle" font-size="13" font-weight="500" fill="#1e293b">Hallucination Drift Score (matched_hds, lower is better)</text>
 <text x="22" y="285.0" text-anchor="middle" transform="rotate(-90 22 285.0)" font-size="13" font-weight="500" fill="#1e293b">Task Success Rate (95% bootstrap CI)</text>
-<line x1="342.4" y1="58" x2="342.4" y2="512" stroke="#ef4444" stroke-width="1.2" stroke-dasharray="5,4"/>
-<text x="346.4" y="72" font-size="10" fill="#dc2626">HDS=0.08</text>
-<polyline points="461.6,242.1 501.0,226.7 549.4,150.0" fill="none" stroke="#0f172a" stroke-width="2" stroke-dasharray="6,3" opacity="0.8"/>
-<line x1="461.6" y1="242.1" x2="461.6" y2="242.1" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
-<line x1="461.6" y1="334.1" x2="461.6" y2="150.0" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
-<circle cx="461.6" cy="242.1" r="7.0" fill="#9333ea" stroke="#0f172a" stroke-width="2.4"/>
-<text x="470.6" y="232.1" text-anchor="start" font-size="10.5" font-weight="600" fill="#1e293b">pref_v2_b02 ★</text>
-<line x1="468.7" y1="257.4" x2="468.7" y2="257.4" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
-<line x1="468.7" y1="364.8" x2="468.7" y2="165.4" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
-<circle cx="468.7" cy="257.4" r="5.5" fill="#9333ea" stroke="#ffffff" stroke-width="1.2"/>
-<text x="477.7" y="247.4" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">pref_v2_b005</text>
-<line x1="501.0" y1="226.7" x2="501.0" y2="226.7" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
-<line x1="501.0" y1="318.7" x2="501.0" y2="134.7" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
-<circle cx="501.0" cy="226.7" r="7.0" fill="#9333ea" stroke="#0f172a" stroke-width="2.4"/>
-<text x="510.0" y="216.7" text-anchor="start" font-size="10.5" font-weight="600" fill="#1e293b">pref_v2_b001 ★</text>
-<line x1="548.1" y1="242.1" x2="549.3" y2="242.1" stroke="#16a34a" stroke-width="1.4" opacity="0.55"/>
-<line x1="548.7" y1="334.1" x2="548.7" y2="150.0" stroke="#16a34a" stroke-width="1.4" opacity="0.55"/>
-<circle cx="548.7" cy="242.1" r="5.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.2"/>
-<text x="557.7" y="232.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">combo_smooth_act_decay</text>
-<line x1="548.4" y1="226.7" x2="550.1" y2="226.7" stroke="#0d9488" stroke-width="1.4" opacity="0.55"/>
-<line x1="549.3" y1="318.7" x2="549.3" y2="134.7" stroke="#0d9488" stroke-width="1.4" opacity="0.55"/>
-<circle cx="549.3" cy="226.7" r="5.5" fill="#0d9488" stroke="#ffffff" stroke-width="1.2"/>
-<text x="558.3" y="246.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">act_subspace</text>
-<line x1="549.4" y1="242.1" x2="549.4" y2="242.1" stroke="#475569" stroke-width="1.4" opacity="0.55"/>
-<line x1="549.4" y1="334.1" x2="549.4" y2="150.0" stroke="#475569" stroke-width="1.4" opacity="0.55"/>
-<circle cx="549.4" cy="242.1" r="5.5" fill="#475569" stroke="#ffffff" stroke-width="1.2"/>
-<text x="558.4" y="260.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">m1_baseline</text>
-<line x1="549.4" y1="226.7" x2="549.4" y2="226.7" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
-<line x1="549.4" y1="318.7" x2="549.4" y2="134.7" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
-<circle cx="549.4" cy="226.7" r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.2"/>
-<text x="558.4" y="274.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">mot_composite_v2</text>
-<line x1="549.4" y1="242.1" x2="549.4" y2="242.1" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
-<line x1="549.4" y1="334.1" x2="549.4" y2="150.0" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
-<circle cx="549.4" cy="242.1" r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.2"/>
-<text x="558.4" y="288.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">mot_smooth</text>
-<line x1="549.4" y1="150.0" x2="549.4" y2="150.0" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
-<line x1="549.4" y1="288.1" x2="549.4" y2="58.0" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
-<circle cx="549.4" cy="150.0" r="7.0" fill="#2563eb" stroke="#0f172a" stroke-width="2.4"/>
-<text x="558.4" y="140.0" text-anchor="start" font-size="10.5" font-weight="600" fill="#1e293b">mot_mc_dropout ★</text>
-<line x1="552.1" y1="242.1" x2="555.8" y2="242.1" stroke="#0d9488" stroke-width="1.4" opacity="0.55"/>
-<line x1="553.9" y1="334.1" x2="553.9" y2="150.0" stroke="#0d9488" stroke-width="1.4" opacity="0.55"/>
-<circle cx="553.9" cy="242.1" r="5.5" fill="#0d9488" stroke="#ffffff" stroke-width="1.2"/>
-<text x="562.9" y="302.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">act_all</text>
-<line x1="550.3" y1="226.7" x2="558.1" y2="226.7" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
-<line x1="554.0" y1="318.7" x2="554.0" y2="134.7" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
-<circle cx="554.0" cy="226.7" r="5.5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.2"/>
-<text x="563.0" y="316.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">wa_a0_physics</text>
-<line x1="573.0" y1="288.1" x2="599.2" y2="288.1" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
-<line x1="585.8" y1="395.4" x2="585.8" y2="196.0" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
-<circle cx="585.8" cy="288.1" r="5.5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.2"/>
-<text x="594.8" y="330.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">wa_a0002</text>
-<line x1="573.0" y1="257.4" x2="605.0" y2="257.4" stroke="#16a34a" stroke-width="1.4" opacity="0.55"/>
-<line x1="588.6" y1="364.8" x2="588.6" y2="165.4" stroke="#16a34a" stroke-width="1.4" opacity="0.55"/>
-<circle cx="588.6" cy="257.4" r="5.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.2"/>
-<text x="597.6" y="344.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">combo_smooth_wa</text>
-<line x1="613.4" y1="349.4" x2="655.5" y2="349.4" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
-<line x1="633.6" y1="456.8" x2="633.6" y2="242.1" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
-<circle cx="633.6" cy="349.4" r="5.5" fill="#f59e0b" stroke="#dc2626" stroke-width="2.4"/>
-<text x="642.6" y="358.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">wa_a05 ⚠</text>
-<text x="743" y="74" font-size="12" font-weight="600" fill="#0f172a">Families</text>
-<circle cx="749" cy="90" r="5" fill="#475569"/>
-<text x="761" y="94" font-size="11" fill="#334155">baseline</text>
-<circle cx="749" cy="110" r="5" fill="#2563eb"/>
-<text x="761" y="114" font-size="11" fill="#334155">motivation</text>
-<circle cx="749" cy="130" r="5" fill="#f59e0b"/>
-<text x="761" y="134" font-size="11" fill="#334155">regime_b</text>
-<circle cx="749" cy="150" r="5" fill="#9333ea"/>
-<text x="761" y="154" font-size="11" fill="#334155">regime_a</text>
-<circle cx="749" cy="170" r="5" fill="#0d9488"/>
-<text x="761" y="174" font-size="11" fill="#334155">activation</text>
-<circle cx="749" cy="190" r="5" fill="#16a34a"/>
-<text x="761" y="194" font-size="11" fill="#334155">combined</text>
+<rect x="84" y="63" width="290" height="19" rx="4" fill="#fef2f2" stroke="#fca5a5" stroke-width="0.9" opacity="0.95"/>
+<text x="90" y="76" font-size="10" font-weight="500" fill="#b91c1c">← abs threshold (0.08) off-scale (zoomed to data)</text>
+<line x1="384.3" y1="58" x2="384.3" y2="512" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,4" opacity="0.7"/>
+<text x="389.3" y="504" text-anchor="start" font-size="10" font-weight="500" fill="#475569">baseline (0.142)</text>
+<polyline points="165.1,242.1 263.4,226.7 384.3,150.0" fill="none" stroke="#0f172a" stroke-width="2" stroke-dasharray="6,3" opacity="0.8"/>
+<line x1="165.1" y1="242.1" x2="165.1" y2="242.1" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
+<line x1="165.1" y1="334.1" x2="165.1" y2="150.0" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
+<circle cx="165.1" cy="242.1" r="7.0" fill="#9333ea" stroke="#0f172a" stroke-width="2.4"/>
+<line x1="182.8" y1="257.4" x2="182.8" y2="257.4" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
+<line x1="182.8" y1="364.8" x2="182.8" y2="165.4" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
+<circle cx="182.8" cy="257.4" r="5.5" fill="#9333ea" stroke="#ffffff" stroke-width="1.2"/>
+<line x1="263.4" y1="226.7" x2="263.4" y2="226.7" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
+<line x1="263.4" y1="318.7" x2="263.4" y2="134.7" stroke="#9333ea" stroke-width="1.4" opacity="0.55"/>
+<circle cx="263.4" cy="226.7" r="7.0" fill="#9333ea" stroke="#0f172a" stroke-width="2.4"/>
+<line x1="381.2" y1="242.1" x2="384.1" y2="242.1" stroke="#16a34a" stroke-width="1.4" opacity="0.55"/>
+<line x1="382.6" y1="334.1" x2="382.6" y2="150.0" stroke="#16a34a" stroke-width="1.4" opacity="0.55"/>
+<circle cx="382.6" cy="242.1" r="5.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.2"/>
+<line x1="381.7" y1="226.7" x2="386.1" y2="226.7" stroke="#0d9488" stroke-width="1.4" opacity="0.55"/>
+<line x1="383.9" y1="318.7" x2="383.9" y2="134.7" stroke="#0d9488" stroke-width="1.4" opacity="0.55"/>
+<circle cx="383.9" cy="226.7" r="5.5" fill="#0d9488" stroke="#ffffff" stroke-width="1.2"/>
+<line x1="384.3" y1="226.7" x2="384.3" y2="226.7" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
+<line x1="384.3" y1="318.7" x2="384.3" y2="134.7" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
+<circle cx="384.3" cy="226.7" r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.2"/>
+<line x1="384.3" y1="242.1" x2="384.3" y2="242.1" stroke="#475569" stroke-width="1.4" opacity="0.55"/>
+<line x1="384.3" y1="334.1" x2="384.3" y2="150.0" stroke="#475569" stroke-width="1.4" opacity="0.55"/>
+<circle cx="384.3" cy="242.1" r="5.5" fill="#475569" stroke="#ffffff" stroke-width="1.2"/>
+<line x1="384.3" y1="242.1" x2="384.3" y2="242.1" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
+<line x1="384.3" y1="334.1" x2="384.3" y2="150.0" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
+<circle cx="384.3" cy="242.1" r="5.5" fill="#2563eb" stroke="#ffffff" stroke-width="1.2"/>
+<line x1="384.3" y1="150.0" x2="384.3" y2="150.0" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
+<line x1="384.3" y1="288.1" x2="384.3" y2="58.0" stroke="#2563eb" stroke-width="1.4" opacity="0.55"/>
+<circle cx="384.3" cy="150.0" r="7.0" fill="#2563eb" stroke="#0f172a" stroke-width="2.4"/>
+<line x1="391.0" y1="242.1" x2="400.2" y2="242.1" stroke="#0d9488" stroke-width="1.4" opacity="0.55"/>
+<line x1="395.6" y1="334.1" x2="395.6" y2="150.0" stroke="#0d9488" stroke-width="1.4" opacity="0.55"/>
+<circle cx="395.6" cy="242.1" r="5.5" fill="#0d9488" stroke="#ffffff" stroke-width="1.2"/>
+<line x1="386.6" y1="226.7" x2="406.0" y2="226.7" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
+<line x1="395.7" y1="318.7" x2="395.7" y2="134.7" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
+<circle cx="395.7" cy="226.7" r="5.5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.2"/>
+<line x1="443.1" y1="288.1" x2="508.7" y2="288.1" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
+<line x1="475.1" y1="395.4" x2="475.1" y2="196.0" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
+<circle cx="475.1" cy="288.1" r="5.5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.2"/>
+<line x1="443.2" y1="257.4" x2="523.2" y2="257.4" stroke="#16a34a" stroke-width="1.4" opacity="0.55"/>
+<line x1="482.1" y1="364.8" x2="482.1" y2="165.4" stroke="#16a34a" stroke-width="1.4" opacity="0.55"/>
+<circle cx="482.1" cy="257.4" r="5.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.2"/>
+<line x1="544.0" y1="349.4" x2="649.0" y2="349.4" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
+<line x1="594.5" y1="456.8" x2="594.5" y2="242.1" stroke="#f59e0b" stroke-width="1.4" opacity="0.55"/>
+<circle cx="594.5" cy="349.4" r="5.5" fill="#f59e0b" stroke="#dc2626" stroke-width="2.4"/>
+<text x="178.1" y="242.1" text-anchor="start" font-size="10.5" font-weight="600" fill="#1e293b">pref_v2_b02 ★</text>
+<line x1="182.8" y1="257.4" x2="191.8" y2="269.9" stroke="#94a3b8" stroke-width="0.9" opacity="0.7"/>
+<text x="194.8" y="273.4" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">pref_v2_b005</text>
+<text x="276.4" y="226.7" text-anchor="start" font-size="10.5" font-weight="600" fill="#1e293b">pref_v2_b001 ★</text>
+<text x="394.6" y="242.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">combo_smooth_act_decay</text>
+<line x1="383.9" y1="226.7" x2="392.9" y2="207.2" stroke="#94a3b8" stroke-width="0.9" opacity="0.7"/>
+<text x="395.9" y="210.7" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">act_subspace</text>
+<line x1="384.3" y1="226.7" x2="393.3" y2="191.2" stroke="#94a3b8" stroke-width="0.9" opacity="0.7"/>
+<text x="396.3" y="194.7" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">mot_composite_v2</text>
+<line x1="384.3" y1="242.1" x2="393.3" y2="270.6" stroke="#94a3b8" stroke-width="0.9" opacity="0.7"/>
+<text x="396.3" y="274.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">m1_baseline</text>
+<line x1="384.3" y1="242.1" x2="393.3" y2="286.6" stroke="#94a3b8" stroke-width="0.9" opacity="0.7"/>
+<text x="396.3" y="290.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">mot_smooth</text>
+<text x="397.3" y="150.0" text-anchor="start" font-size="10.5" font-weight="600" fill="#1e293b">mot_mc_dropout ★</text>
+<line x1="395.6" y1="242.1" x2="404.6" y2="174.6" stroke="#94a3b8" stroke-width="0.9" opacity="0.7"/>
+<text x="407.6" y="178.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">act_all</text>
+<line x1="395.7" y1="226.7" x2="404.7" y2="303.2" stroke="#94a3b8" stroke-width="0.9" opacity="0.7"/>
+<text x="407.7" y="306.7" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">wa_a0_physics</text>
+<text x="487.1" y="288.1" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">wa_a0002</text>
+<line x1="482.1" y1="257.4" x2="491.1" y2="221.9" stroke="#94a3b8" stroke-width="0.9" opacity="0.7"/>
+<text x="494.1" y="225.4" text-anchor="start" font-size="10.5" font-weight="400" fill="#1e293b">combo_smooth_wa</text>
+<text x="582.5" y="349.4" text-anchor="end" font-size="10.5" font-weight="400" fill="#1e293b">wa_a05 ⚠</text>
+<text x="788" y="74" font-size="12" font-weight="600" fill="#0f172a">Families</text>
+<circle cx="794" cy="90" r="5" fill="#475569"/>
+<text x="806" y="94" font-size="11" fill="#334155">baseline</text>
+<circle cx="794" cy="110" r="5" fill="#2563eb"/>
+<text x="806" y="114" font-size="11" fill="#334155">motivation</text>
+<circle cx="794" cy="130" r="5" fill="#f59e0b"/>
+<text x="806" y="134" font-size="11" fill="#334155">regime_b</text>
+<circle cx="794" cy="150" r="5" fill="#9333ea"/>
+<text x="806" y="154" font-size="11" fill="#334155">regime_a</text>
+<circle cx="794" cy="170" r="5" fill="#0d9488"/>
+<text x="806" y="174" font-size="11" fill="#334155">activation</text>
+<circle cx="794" cy="190" r="5" fill="#16a34a"/>
+<text x="806" y="194" font-size="11" fill="#334155">combined</text>
+<text x="788" y="234" font-size="12" font-weight="600" fill="#0f172a">Markers</text>
+<text x="790" y="254" font-size="11" fill="#334155">★ = Pareto frontier</text>
+<text x="790" y="274" font-size="11" fill="#334155">⚠ = Wireheading flag</text>
+<line x1="790" y1="290" x2="810" y2="290" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,4"/>
+<text x="816" y="294" font-size="11" fill="#334155">baseline HDS</text>
 </svg>

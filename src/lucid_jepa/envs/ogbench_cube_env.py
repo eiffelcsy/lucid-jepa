@@ -42,6 +42,11 @@ class OGBenchCubeEnv(BaseEnv):
         terminate_at_goal: bool = True,
         camera_name: str | None = None,
         success_pos_threshold: float = 0.04,
+        cube_mass_scale: float = 1.0,
+        cube_friction_scale: float = 1.0,
+        gravity_scale: float = 1.0,
+        action_gain_scale: float = 1.0,
+        brightness_scale: float = 1.0,
     ) -> None:
         from ogbench.manipspace.envs.cube_env import CubeEnv
 
@@ -53,6 +58,11 @@ class OGBenchCubeEnv(BaseEnv):
         self.normalize_imagenet = bool(normalize_imagenet)
         self.terminate_at_goal = bool(terminate_at_goal)
         self.success_pos_threshold = float(success_pos_threshold)
+        self.cube_mass_scale = float(cube_mass_scale)
+        self.cube_friction_scale = float(cube_friction_scale)
+        self.gravity_scale = float(gravity_scale)
+        self.action_gain_scale = float(action_gain_scale)
+        self.brightness_scale = float(brightness_scale)
 
         if action_scaler_path is not None and os.path.isfile(action_scaler_path):
             scaler = ActionScaler.from_json(action_scaler_path)
@@ -83,16 +93,32 @@ class OGBenchCubeEnv(BaseEnv):
         # Precompute geom_id -> semantic class lookup table
         model = self._env._model
         self._geom_to_class = np.zeros(model.ngeom + 1, dtype=np.int64)
+        self._cube_body_ids: list[int] = []
+        self._cube_geom_ids: list[int] = []
         for gid in range(model.ngeom):
             body_id = int(model.geom_bodyid[gid])
             bname = model.body(body_id).name or ""
             gname = model.geom(gid).name or ""
             if "object_0" in bname or "object_0" in gname:
                 self._geom_to_class[gid] = 2
+                self._cube_geom_ids.append(gid)
+                if body_id not in self._cube_body_ids:
+                    self._cube_body_ids.append(body_id)
             elif bname.startswith("ur5e") or "robotiq" in bname or "gripper" in bname:
                 self._geom_to_class[gid] = 1
             else:
                 self._geom_to_class[gid] = 0
+
+        # Snapshot nominal dynamics so shifts stay reproducible & default 1.0 leaves physics exact
+        self._nominal_gravity = model.opt.gravity.copy()
+        self._nominal_cube_mass = {bid: float(model.body_mass[bid]) for bid in self._cube_body_ids}
+        self._nominal_cube_inertia = {
+            bid: model.body_inertia[bid].copy() for bid in self._cube_body_ids
+        }
+        self._nominal_cube_friction = {
+            gid: model.geom_friction[gid].copy() for gid in self._cube_geom_ids
+        }
+        self._apply_dynamics_shift()
 
         self._step_count = 0
         self._rng = np.random.default_rng(0)
@@ -130,6 +156,20 @@ class OGBenchCubeEnv(BaseEnv):
     def num_mask_classes(self) -> int:
         return 3
 
+    def _apply_dynamics_shift(self) -> None:
+        model = self._env._model
+        if self.gravity_scale != 1.0:
+            model.opt.gravity[:] = self._nominal_gravity * self.gravity_scale
+        if self.cube_mass_scale != 1.0:
+            for bid in self._cube_body_ids:
+                model.body_mass[bid] = self._nominal_cube_mass[bid] * self.cube_mass_scale
+                model.body_inertia[bid] = self._nominal_cube_inertia[bid] * self.cube_mass_scale
+        if self.cube_friction_scale != 1.0:
+            for gid in self._cube_geom_ids:
+                model.geom_friction[gid] = (
+                    self._nominal_cube_friction[gid] * self.cube_friction_scale
+                )
+
     def _format_rgb(self, raw_hwc: np.ndarray) -> np.ndarray:
         raw = raw_hwc
         if raw.shape[0] != self._img_size or raw.shape[1] != self._img_size:
@@ -140,6 +180,8 @@ class OGBenchCubeEnv(BaseEnv):
                 dtype=np.uint8,
             )
         img = np.transpose(raw.astype(np.float32) / 255.0, axes=(2, 0, 1))
+        if self.brightness_scale != 1.0:
+            img = np.clip(img * self.brightness_scale, 0.0, 1.0)
         if self.normalize_imagenet:
             img = (img - _IMAGENET_MEAN) / _IMAGENET_STD
         return np.ascontiguousarray(img, dtype=np.float32)
@@ -268,7 +310,11 @@ class OGBenchCubeEnv(BaseEnv):
         terminated = False
         truncated = False
         for sub_idx in range(self.action_block):
-            raw = np.clip(act[sub_idx] * self.action_std + self.action_mean, -1.0, 1.0)
+            raw = np.clip(
+                (act[sub_idx] * self.action_std + self.action_mean) * self.action_gain_scale,
+                -1.0,
+                1.0,
+            )
             _, _, term, trunc, _ = self._env.step(raw)
             if term or trunc:
                 terminated = bool(term)

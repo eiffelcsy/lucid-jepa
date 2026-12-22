@@ -113,15 +113,16 @@ class ActivationSteerer(LatentSteerer):
         return (self.strength * mult) * vec
 
     def apply(self, model: JEPAWorldModel) -> None:
-        """Register a forward hook on ``model.lewm.<target_layer>``."""
+        """Register forward hook on ``model.lewm.<target_layer>`` (or ``model.<target_layer>``)."""
         if self._is_applied:
             self.reset()
 
-        named_modules = dict(model.lewm.named_modules())
+        root = getattr(model, "lewm", model)
+        named_modules = dict(root.named_modules())
         if self.target_layer not in named_modules:
             top_layers = [n for n in named_modules if n and "." not in n]
             raise ValueError(
-                f"Target layer '{self.target_layer}' not found in model.lewm. "
+                f"Target layer '{self.target_layer}' not found in {type(root).__name__}. "
                 f"Top-level layers: {top_layers}"
             )
         module = named_modules[self.target_layer]
