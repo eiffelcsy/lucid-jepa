@@ -206,7 +206,16 @@ class CEMPlanner:
                 u_ground = grounding_penalty_fn(elite_actions, det_z).to(
                     device=rerank_scores.device, dtype=rerank_scores.dtype
                 )
-                rerank_scores = rerank_scores - float(grounding_weight) * u_ground
+                if u_ground.numel() > 1:
+                    u_std = u_ground.std(unbiased=False)
+                    sat_std = det_sat.score.std(unbiased=False)
+                    if float(u_std.item()) > 1e-12 and float(sat_std.item()) > 1e-12:
+                        u_eff = ((u_ground - u_ground.mean()) / u_std) * sat_std
+                    else:
+                        u_eff = u_ground
+                else:
+                    u_eff = u_ground
+                rerank_scores = rerank_scores - float(grounding_weight) * u_eff
 
             order = torch.argsort(rerank_scores, descending=True)
             elite_actions = elite_actions[order]

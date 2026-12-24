@@ -52,7 +52,9 @@ world_model = JEPAWorldModel.from_hf_checkpoint("checkpoints/lewm-pusht")
 
 ```text
 lucid-jepa/
-├── third_party/le-wm/      # Official lucas-maes/le-wm git submodule (MIT)
+├── third_party/
+│   ├── le-wm/              # Official lucas-maes/le-wm git submodule (MIT)
+│   └── optta/              # Official akshaymete/optta git submodule (MIT)
 ├── configs/                # Hydra YAML configs (model/lewm.yaml matches published LeWM)
 ├── docs/
 │   ├── RESEARCH_SPEC.md        # Formal math: JEPA, grounded satisfaction, Lucid-TTA, independent audit
@@ -63,6 +65,9 @@ lucid-jepa/
 │   ├── PHASE1_REPORT.md        # Historical 16-condition Phase 1 results
 │   ├── PHASE2_SPEC.md          # Phase 2 paper-parity public-dataset spec (M4–M8)
 │   ├── PHASE2_REPORT.md        # Phase 2 results (1,380+ episodes, Probe v2, Cube 3D)
+│   ├── PHASE3_PILOT_REPORT.md  # Mac MPS Lucid-TTA pilot results & root-cause diagnosis
+│   ├── OFFICIAL_OPTTA_AUDIT.md # Verbatim OpTTA audit (blur4 & clean) + Lucid-TTA v3 design
+│   ├── REGIME_C_EXPLAINER.md   # Plain-language Regime C (Lucid-TTA) explainer
 │   └── EXPERIMENT_EXPLAINER.md # Plain-language Phase 1 component walkthrough
 ├── scripts/
 │   ├── train_jepa.py                    # Official LeWM + frozen segmentation probe training loop
@@ -75,6 +80,8 @@ lucid-jepa/
 │   ├── diagnose_cls_bottleneck.py       # [CLS] vs. 16x16 patch-token k=0 ceiling diagnostic
 │   ├── diagnose_nullspace_wireheading.py # Proposition 1 buffer-Jacobian rank & ker(J_B) diagnostic
 │   ├── eval_planning.py                 # Closed-loop CEM planning + prospective & matched-state audits
+│   ├── audit_official_optta.py          # Verbatim official OpTTA & Lucid-TTA v3 multi-env evaluator
+│   ├── run_lucid_v3_sweep.py            # 7-arm Lucid-TTA v3 vs. official OpTTA sweep orchestrator
 │   ├── run_phase3_sweep.py              # Track A Phase 3 orchestrator (Lucid-TTA, shifts, controls, DINO-WM)
 │   ├── run_phase2_sweep.py              # Resume-capable multi-seed Phase 2/3 sweep engine
 │   ├── run_m2_ablations.py              # Historical Phase 1 M2 ablation sweep
@@ -86,7 +93,7 @@ lucid-jepa/
 │   ├── motivation/         # SelfSatisfactionScorer, contact-aware smoothness, empirical & MC-Dropout
 │   ├── planning/           # CEMPlanner latent MPC planner (deterministic seeding, grounded rehearsal)
 │   ├── probes/             # SegmentationProbe v1/v2/patch_conv, audit_dataset, wall-phasing & ΔHDS checks
-│   ├── steering/           # LucidTTAAdapter, ProbeGuidedOracleAdapter, ReferenceReplayBuffer, SelectiveWeightAdapter, ActivationSteerer, subspace.py
+│   ├── steering/           # LucidTTAv3Adapter, OfficialOpTTAAdapter, LucidTTAAdapter, ProbeGuidedOracleAdapter, ReferenceReplayBuffer, SelectiveWeightAdapter, ActivationSteerer, subspace.py
 │   ├── eval_stats.py       # Paired bootstrap CIs, permutation & exact McNemar tests, wh_delta_ci
 │   └── factory.py          # Shared Hydra component builders
 └── tests/                  # Fast CPU unit and end-to-end smoke tests
@@ -98,9 +105,12 @@ lucid-jepa/
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System dataflow, frozen vs. episodically adapted weights, lifecycle guarantees, and tensor shapes.
 - [docs/NOVELTY_ANALYSIS.md](docs/NOVELTY_ANALYSIS.md) — Competitive 2011–2026 literature survey, 3-tier novelty audit, and top-conference publication plan.
 - [docs/PHASE2_REPORT.md](docs/PHASE2_REPORT.md) — Phase 2 paper-parity Push-T & OGBench-Cube results (`1,380+` episodes), Probe v2, and `[CLS]` bottleneck diagnostics.
+- [docs/PHASE3_PILOT_REPORT.md](docs/PHASE3_PILOT_REPORT.md) — Mac MPS `Lucid-TTA` pilot comparison vs. Phase 2 (`OpTTA` / `AdaJEPA`), root-cause diagnosis, and pre-L40S decision gate.
+- [docs/OFFICIAL_OPTTA_AUDIT.md](docs/OFFICIAL_OPTTA_AUDIT.md) — Verbatim `akshaymete/optta` audit (`blur4` & `clean` Push-T) and precision-weighted `Lucid-TTA v3` formulation.
 - [docs/L40S_RUNBOOK.md](docs/L40S_RUNBOOK.md) — Single-L40S execution commands across Push-T, Two-Room, OGBench-Cube, LIBERO, and Track A ablations.
 - [docs/PHASE2_SPEC.md](docs/PHASE2_SPEC.md) — Phase 2 paper-parity benchmark specification (M4–M8).
 - [docs/PHASE1_REPORT.md](docs/PHASE1_REPORT.md) — Historical 16-condition Phase 1 results.
 - [docs/PHASE1_ROADMAP.md](docs/PHASE1_ROADMAP.md) — Historical Phase 1 milestone checklist.
+- [docs/REGIME_C_EXPLAINER.md](docs/REGIME_C_EXPLAINER.md) — Plain-language Regime C (`Lucid-TTA`) mask-free grounded steering explainer.
 - [docs/EXPERIMENT_EXPLAINER.md](docs/EXPERIMENT_EXPLAINER.md) — Plain-language Phase 1 component walkthrough.
 - [AGENTS.md](AGENTS.md) — Repository layout and common commands.

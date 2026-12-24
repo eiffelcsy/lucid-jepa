@@ -47,12 +47,12 @@ class LucidTTAAdapter(SelectiveWeightAdapter):
         use_replay_breakage_gate: bool = True,
         use_rollout_stability_gate: bool = True,
         use_adaptive_alpha: bool = True,
-        replay_breakage_tol: float = 0.005,
+        replay_breakage_tol: float = 0.002,
         backtrack_factor: float = 0.5,
         max_backtracks: int = 3,
-        gamma_u: float = 2.0,
-        tau_u: float = 0.05,
-        gamma_g: float = 2.0,
+        gamma_u: float = 5.0,
+        tau_u: float = 0.005,
+        gamma_g: float = 4.0,
         ref_loss_weight: float = 0.5,
         ref_batch_size: int = 8,
         multi_step_ep_loss: bool = True,
@@ -81,7 +81,7 @@ class LucidTTAAdapter(SelectiveWeightAdapter):
         self.ref_batch_size = max(1, int(ref_batch_size))
         self.multi_step_ep_loss = bool(multi_step_ep_loss)
         self.phys_lookahead_lr = (
-            float(phys_lookahead_lr) if phys_lookahead_lr is not None else float(lr)
+            float(phys_lookahead_lr) if phys_lookahead_lr is not None else 0.05
         )
         self.mc_dropout_weight = float(mc_dropout_weight)
         self.mc_dropout_samples = max(1, int(mc_dropout_samples))
@@ -247,9 +247,16 @@ class LucidTTAAdapter(SelectiveWeightAdapter):
                 )
 
             with torch.no_grad():
-                for p, g in zip(adapter_params, g_phys_raw, strict=True):
+                sq_sum = z0_b.new_tensor(0.0)
+                for g in g_phys_raw:
                     if g is not None and torch.isfinite(g).all():
-                        p.data.sub_(self.phys_lookahead_lr * g)
+                        sq_sum = sq_sum + g.square().sum()
+                g_norm = float(sq_sum.sqrt().item())
+                if g_norm > 1e-12:
+                    inv_norm = 1.0 / (g_norm + 1e-8)
+                    for p, g in zip(adapter_params, g_phys_raw, strict=True):
+                        if g is not None and torch.isfinite(g).all():
+                            p.data.sub_(self.phys_lookahead_lr * (g * inv_norm))
                 z_phi_prime = self._model.rollout(z0_b, cand_a, z_history=zh_b, action_history=ah_b)
                 u_steer = (z_phi - z_phi_prime).square().sum(dim=-1).mean(dim=-1)
             return u_steer.detach()
@@ -283,10 +290,14 @@ class LucidTTAAdapter(SelectiveWeightAdapter):
         optimizer = torch.optim.Adam(adapter_params, lr=self.lr)
         device = adapter_params[0].device
 
-        ref_batch: dict[str, torch.Tensor | None] | None = None
+        ref_train: dict[str, torch.Tensor | None] | None = None
+        ref_val: dict[str, torch.Tensor | None] | None = None
         if self._ref_buffer is not None and len(self._ref_buffer) > 0:
-            ref_batch = self._ref_buffer.sample(
-                self.ref_batch_size, device=device, generator=generator
+            ref_train, ref_val = self._ref_buffer.sample_disjoint_pair(
+                self.ref_batch_size,
+                self.ref_batch_size,
+                device=device,
+                generator=generator,
             )
 
         handles = self._install_lora_hooks()
@@ -305,11 +316,11 @@ class LucidTTAAdapter(SelectiveWeightAdapter):
 
         try:
             for _ in range(num_steps):
-                ref_loss_before = self._eval_ref_loss(ref_batch) if ref_batch is not None else 0.0
+                ref_loss_before = self._eval_ref_loss(ref_val) if ref_val is not None else 0.0
 
-                # 1. Pure physics gradient on real transitions (B_ep U B_ref)
+                # 1. Pure physics gradient on real transitions (B_ep U B_ref_train)
                 phys_loss = self._compute_physics_loss(
-                    z_obs, actions, z_next_obs, ref_batch=ref_batch
+                    z_obs, actions, z_next_obs, ref_batch=ref_train
                 )
                 reg_loss = self._adapter_reg_loss()
                 phys_obj = phys_loss + self.weight_decay * reg_loss
@@ -345,7 +356,7 @@ class LucidTTAAdapter(SelectiveWeightAdapter):
                             z_next_obs=z_next_obs,
                             z_history=z_history,
                             action_history=action_history,
-                            ref_batch=ref_batch,
+                            ref_batch=ref_train,
                         )
                         u_steer_val = float(u_vec.mean().item())
                         last_u_steer = u_steer_val
@@ -413,8 +424,8 @@ class LucidTTAAdapter(SelectiveWeightAdapter):
                         p.grad = gp + alpha_try * gg
                     optimizer.step()
 
-                    if self.use_replay_breakage_gate and ref_batch is not None:
-                        breakage = self._eval_ref_loss(ref_batch) - ref_loss_before
+                    if self.use_replay_breakage_gate and ref_val is not None:
+                        breakage = self._eval_ref_loss(ref_val) - ref_loss_before
                         last_breakage = breakage
                         if breakage <= self.replay_breakage_tol:
                             accepted = True

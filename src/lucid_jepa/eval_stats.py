@@ -218,11 +218,18 @@ def aggregate_condition_vs_baseline(
         "matched_centroid_err_px",
         "matched_wall_phasing_rate",
         "delta_norm",
+        "delta_norm_final",
+        "steps",
+        "optta_alpha",
         "lucid_alpha_eff",
         "lucid_grad_cos",
         "lucid_replay_breakage",
         "lucid_u_steer",
         "lucid_backtracks",
+        "lucid_v3_surprise",
+        "lucid_v3_lr_eff",
+        "lucid_v3_rho_eff",
+        "lucid_v3_epistemic_u",
     )
     for key in scalar_keys:
         vals = np.array(

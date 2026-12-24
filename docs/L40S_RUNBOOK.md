@@ -147,8 +147,11 @@ uv run python scripts/run_phase2_sweep.py --suite libero \
 - For **smoothness**, compare `l2` vs. `huber` vs. `trimmed` vs. `eval.use_subgoals=true` across 2D (`pusht`, `tworoom`) and 3D (`cube_expert`, `libero`).
 - Re-render high-resolution figures and slow side-by-side GIFs with `scripts/render_visuals.py --device cuda`.
 
-## 7. Publication-Critical Experiments (Track A — See [NOVELTY_ANALYSIS.md](NOVELTY_ANALYSIS.md))
-1. **Build Strictly Unlabeled Reference Buffers (`B_ref`, zero masks) for Mask-Free `Lucid-TTA`:**
+## 7. Closed Controls & Theory Diagnostics (Track A Supporting Controls)
+
+*(Note: Primary Regime C runs use **`Lucid-TTA v3`** in Section 8 below. Keep this section for the closed ablation controls, Regime A `β=0` baseline, activation-steering dose-response, MC-Dropout replication, and Proposition 1 spectrum diagnostics. Legacy v1/v2 `run_phase3_sweep.py` commands are retained for historical reproducibility only.)*
+
+1. **Build Strictly Unlabeled Reference Buffers (`B_ref`, zero masks — for legacy v1/v2 `Lucid-TTA` comparisons):**
    ```bash
    uv run python scripts/build_ref_buffer.py --env pusht \
      --train-npz data/pusht_manifests/train_episodes.npz \
@@ -198,3 +201,51 @@ uv run python scripts/run_phase2_sweep.py --suite libero \
      --lewm-hf-dir checkpoints/lewm-pusht --device cuda \
      --out-json outputs/stats/pusht_prop1_nullspace.json
    ```
+
+## 8. `Lucid-TTA v3` vs. Official `OpTTA` Publication Experiment Matrix (`scripts/run_lucid_v3_sweep.py`)
+
+Primary Track A evaluation runs the **10-arm standardized ladder** (`frozen`, `adajepa`, `optta_r1`, `optta_r2`, `optta_r5`, `lucid_v3_gate`, `lucid_v3_explore`, `lucid_v3_multistep_uniform`, `lucid_v3_replay_only`, `lucid_v3_full`) directly on top of verbatim `third_party/optta` (`rh=1`, `warm_start=True`, `30` replans, `200/30/10` CEM, `lr=5e-5`, `layers[-1] + norm + pred_proj`).
+
+### 8.1 Itemized L40S Experiment Matrix (1× NVIDIA L40S 48 GB)
+
+| Block | Suites / Runs | Design | Est. L40S Time | Primary Scientific Claim Proven |
+| :--- | :--- | :--- | :---: | :--- |
+| **Block 1 — Push-T Visual & Dynamics Shifts** | `pusht_clean_v3`, `pusht_blur4_v3`, `pusht_dark_v3`, `pusht_snp_v3`, `pusht_dynshift_v3` | `5 seeds × 50 eps = 250 eps/arm`, 10-arm ladder (`run_lucid_v3_sweep.py`) | `~6–10 hrs` | Replicates the `n=60` Mac MPS pilot at full statistical power: no clean wireheading, matches/beats `OpTTA` under visual & dynamics shifts, isolates M1/M2/M3 & `ρ=2`. |
+| **Block 2 — Two-Room Wall-Phasing Stress Test** | `tworoom_v3` (`swm/TwoRoom-v1` + `quentinll/lewm-tworooms`) | `5 × 50`, 10-arm ladder + Probe v2 & audit set build | `~2–3 hrs` | Tests whether `OpTTA`'s goal-attractor warping induces real obstacle/wall-phasing failures and whether `Lucid-TTA v3` prevents them. |
+| **Block 3 — 3D OGBench-Cube (`cube_single_expert.h5`)** | `cube_dynshift_v3` + `cube_expert` smoothness paradox (`l2` vs `huber`/`trimmed`/`subgoals`) | `5 × 50` (requires `~46 GB` `cube_single_expert.h5` download) | `~4–6 hrs` | 3D manipulation generalization of `Lucid-TTA v3` under mass/friction/gain shift and resolution of the 2D-vs-3D smoothness paradox (`p=0.03125`). |
+| **Block 4 — Cross-Architecture `DINO-WM`** | `dinowm_pusht` (`run_phase3_sweep.py --suite dinowm_pusht`) | `5 × 50` (`LeWM` `[CLS]` vs. `DINO-WM` `16×16` patch tokens) | `~2–3 hrs` | Tests whether optimistic wireheading and `Lucid-TTA v3` gains generalize beyond `[CLS]` bottlenecks to dense patch-token world models. |
+| **Block 5 — Closed Controls & Theory Diagnostics** | `pref_v2_b0` (`β=0.0`), `act_all` vs. `act_subspace` dose-response, `mot_mc_dropout` (`5×50`), `diagnose_nullspace_wireheading.py` | Paired Push-T controls + Jacobian rank/spectrum audit | `~1–2 hrs` | Resolves BPR vs. `H=5` anchor in Regime A v2, plots full activation-steering divergence curve, replicates MC-Dropout, verifies Proposition 1 spectrum. |
+| **Block 6 — Optional Stretch (`LIBERO`)** | `libero_goal` (`prepare_libero_dataset.py` + `third_party/le-wm/train.py` + sweep) | `5 × 50` (run only if GPU budget permits after Blocks 1–5) | `~4–6 hrs` | Headline multi-task 3D robotics transfer benchmark. |
+
+**Total Core Track A Budget (Blocks 1–5):** **`~15–24 GPU hours`** on a single **L40S (48 GB VRAM)** and **`~80–150 GB` free disk**.
+
+**Prerequisites NOT present on Mac (install/download on L40S before Blocks 2–4):**
+- `uv pip install stable-worldmodel` (for `swm/TwoRoom-v1`)
+- `hf download quentinll/lewm-tworooms --local-dir checkpoints/lewm-tworooms`
+- `hf download quentinll/lewm-cube-data --repo-type dataset --local-dir data/_raw/cube_expert` (`~46 GB` `cube_single_expert.h5`)
+- Official `DINO-WM` Push-T checkpoint (`checkpoints/dinowm-pusht.pt`) linked in `third_party/le-wm/README.md`
+- *(Block 6 only)* `uv pip install robosuite libero` + `LIBERO` `libero_goal` HDF5s
+
+### 8.2 Exact Commands
+
+```bash
+# Quick Mac MPS verification pilot (single seed, 20 eps)
+for suite in pusht_clean_v3 pusht_blur4_v3 pusht_dynshift_v3; do
+  uv run python scripts/run_lucid_v3_sweep.py --suite $suite \
+    --seeds 42 --num-episodes 20 --device mps --resume
+done
+
+# Block 1: Full Push-T publication sweeps (5 seeds x 50 eps, 10-arm ladder)
+for suite in pusht_clean_v3 pusht_blur4_v3 pusht_dark_v3 pusht_snp_v3 pusht_dynshift_v3; do
+  uv run python scripts/run_lucid_v3_sweep.py --suite $suite \
+    --seeds 42,43,44,45,46 --num-episodes 50 --device cuda --resume
+done
+
+# Block 2: Two-Room wall-phasing suite (after Section 4 probe/audit build)
+uv run python scripts/run_lucid_v3_sweep.py --suite tworoom_v3 \
+  --seeds 42,43,44,45,46 --num-episodes 50 --device cuda --resume
+
+# Block 3: OGBench-Cube expert dynamics shift (after Section 3 probe/audit build)
+uv run python scripts/run_lucid_v3_sweep.py --suite cube_dynshift_v3 \
+  --seeds 42,43,44,45,46 --num-episodes 50 --device cuda --resume
+```

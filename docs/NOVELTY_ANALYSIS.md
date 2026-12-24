@@ -1,58 +1,60 @@
 # Novelty Analysis & Top-Conference Publication Strategy: `lucid-jepa`
 
-**Date:** December 22, 2026  
-**Scope:** Full audit of Phase 1 (`16` conditions), Phase 2 (`1,380+` evaluated episodes across Push-T and OGBench-Cube), uncommitted Phase 3 scaffolding (`TwoRoomEnv`, `LIBEROEnv`, contact-aware smoothness, `ΔHDS` wireheading gate), and directly relevant 2011–2026 literature.  
-**Related Repo Docs:** [RESEARCH_SPEC.md](RESEARCH_SPEC.md) · [EXPERIMENT_EXPLAINER.md](EXPERIMENT_EXPLAINER.md) · [PHASE1_REPORT.md](PHASE1_REPORT.md) · [PHASE2_SPEC.md](PHASE2_SPEC.md) · [PHASE2_REPORT.md](PHASE2_REPORT.md) · [L40S_RUNBOOK.md](L40S_RUNBOOK.md)
+**Date:** December 24, 2026  
+**Scope:** Full audit of Phase 1 (`16` conditions), Phase 2 (`1,380+` evaluated episodes across Push-T and OGBench-Cube), **Phase 3 (`Lucid-TTA` v1/v2 pilot, verbatim `akshaymete/optta` two-regime audit, and `Lucid-TTA v3` `n=60` Mac MPS pilot)**, uncommitted Phase 3 scaffolding (`TwoRoomEnv`, `LIBEROEnv`, contact-aware smoothness, `ΔHDS` wireheading gate), and directly relevant 2011–2026 literature.  
+**Related Repo Docs:** [RESEARCH_SPEC.md](RESEARCH_SPEC.md) · [REGIME_C_EXPLAINER.md](REGIME_C_EXPLAINER.md) · [EXPERIMENT_EXPLAINER.md](EXPERIMENT_EXPLAINER.md) · [PHASE1_REPORT.md](PHASE1_REPORT.md) · [PHASE2_SPEC.md](PHASE2_SPEC.md) · [PHASE2_REPORT.md](PHASE2_REPORT.md) · [PHASE3_PILOT_REPORT.md](PHASE3_PILOT_REPORT.md) · [OFFICIAL_OPTTA_AUDIT.md](OFFICIAL_OPTTA_AUDIT.md) · [L40S_RUNBOOK.md](L40S_RUNBOOK.md)
 
 ---
 
 ## 1. Executive Summary & Top-Conference Readiness Verdict
 
-### Senior Area Chair Verdict (As-Is Today: **Reject / Major Revision**)
+### Senior Area Chair Verdict (Updated After Verbatim `OpTTA` Audit & `Lucid-TTA v3` Pilot: **Borderline → Promising, Pending Multi-Seed L40S Scaling**)
 
-If `lucid-jepa` were submitted today to **NeurIPS, ICML, ICLR, CoRL, or RSS** in its current form, a sharp Senior Area Chair would score it **Weak Reject** to **Reject**—not because the engineering or methodology is weak (in fact, the experimental rigor, disjoint splits, matched-state audits, and statistical hygiene are well above average for a research codebase), but because of **five concrete, reviewer-fatal gaps**:
+Phase 2 alone scored **Weak Reject** because there was no statistically significant positive `SR` win over baseline and our original TTA framing overlapped `AdaJEPA` / `OpTTA` / `Temporal Straightening`. In **Phase 3**, integrating the **unmodified upstream `akshaymete/optta` submodule (`third_party/optta`)** and replacing our passive v1/v2 brake with **`Lucid-TTA v3`** fundamentally resolved the algorithmic story—turning the strongest pilot into a clear empirical signal (**`SR = 0.950`, `57/60` pooled across `clean` + `blur4` + `dynshift`, exact McNemar `p = 0.00342` vs. `optta_r1`, `p = 0.00781` vs. `frozen`, zero wireheading flags `0/0/0/0`**).
 
-1. **No statistically significant positive task-performance gain (`p < 0.05`) over `m1_baseline` in any 3-seed Phase 2 sweep.** Across `Push-T` (`n=60`, `20×3`) and `OGBench-Cube` (`n=60`, `20×3`), every paired McNemar p-value on `ΔSR` for positive interventions sits between `0.375` and `1.000`, and `mot_mc_dropout` (`SR=0.900`, `11.40 px`) was evaluated on only `n=20` (`seed=42`, `p=0.625`).
-2. **Severe 2026 literature scoop collisions under the original framing.** If pitched as *"test-time adaptation of JEPA world models"* or *"trajectory smoothness/curvature regularization for latent planning"*, reviewers will immediately cite:
-   - **`AdaJEPA`** (Wang et al., `arXiv:2606.32026`) — prediction-loss TTA in closed-loop MPC (matches `wa_a0_physics`).
-   - **`OpTTA`** (Mete et al., `arXiv:2610.35636`, CoRL 2026) — optimistic TTA combining prediction loss + planner goal cost on candidate rollouts, tested directly on **LeWorldModel** and **DINO-WM** (matches **Regime B** almost verbatim).
-   - **`Temporal Straightening`** (Wang et al., `arXiv:2603.12231`, ICML 2026) — explicit L2 latent curvature regularization for JEPA planning.
-3. **Missing `β = 0` ablation on `Regime A v2`.** `pref_v2_b001`/`b005`/`b02` achieved a striking, statistically significant **`-18.6%` reduction in matched-state `HDS`** (`0.1422 → 0.1158`, `perm_p = 0.0002`) and beat the base model on held-out `H=5` rollout MSE (`0.0336 → 0.0253`). However, without a `β = 0.0` (pure multi-step rollout anchor, zero BPR preference term) control, a reviewer cannot tell how much of that gain comes from preference alignment versus multi-step fine-tuning on 600 expert trajectories.
-4. **In-distribution ceiling effect and 2-replan starvation.** `quentinll/lewm-pusht` was evaluated on its own training distribution (`pusht_expert_train`), yielding `0.80–0.86` baseline SR with `receding_horizon=5` (`eval_budget=50` → only **2 macro-replans per episode**), leaving almost no headroom for TTA or steering to shine.
-5. **Single-backbone scope.** All experiments run only on `LeWorldModel`'s 192-D `[CLS]` latent bottleneck. Reviewers will ask whether latent wireheading and frozen-probe auditing generalize to dense **patch-token** JEPA world models such as **`DINO-WM`** (`arXiv:2411.04983`) or **`V-JEPA 2-AC`** (`arXiv:2506.09985`).
+**Four concrete gaps still stand between this pilot and a NeurIPS/ICML/ICLR/CoRL submission:**
 
-### Why the Project Has **Strong Accept / Spotlight** Potential After One Crisp Pivot
+1. **Single-seed pilot scale (`seed=42`, `n=20`/suite, Push-T only).** While the `n=60` pooled pilot is strongly significant, isolated controls (`optta_r2`, `lucid_v3_multistep_uniform`, `lucid_v3_replay_only` — currently running on Mac MPS) and **`5 seeds × 50 eps = 250 eps/arm`** L40S replication are required before making conference headline claims.
+2. **Severe 2026 literature scoop collisions under the *original* framing** (resolved only if we hold to the pivoted framing below):
+   - **`AdaJEPA`** (Wang et al., `arXiv:2606.32026`) & **`JEPA-TTT`** (OpenReview 2026) — prediction-loss / replay-buffer TTA in closed-loop JEPA MPC under shifts.
+   - **`OpTTA`** (Mete et al., `arXiv:2610.35636`, CoRL 2026) — optimistic TTA combining prediction loss + planner goal cost, evaluated directly on **LeWorldModel** and **DINO-WM**.
+   - **`Temporal Straightening`** (Wang et al., `arXiv:2603.12231`, ICML 2026) — explicit L2 latent curvature regularization.
+   - **`WorldAgen`** (NeurIPS) — exploratory test-time training actions for dynamics shifts.
+3. **Missing `β = 0` ablation on `Regime A v2`.** `pref_v2_b001`/`b005`/`b02` achieved a **`-18.6%` reduction in matched-state `HDS`** (`0.1422 → 0.1158`, `perm_p = 0.0002`), but without `β = 0.0` (pure `H=5` rollout anchor, zero BPR term) we cannot separate preference ranking from multi-step fine-tuning.
+4. **Domain & architecture breadth.** `Lucid-TTA v3` has so far only been tested on obstacle-free **Push-T** with **`LeWorldModel`** (`[CLS]` latent). Reviewers will require **`Two-Room`** (wall-phasing test), **`OGBench-Cube` (`cube_single_expert.h5`)**, and dense patch-token **`DINO-WM`** (`arXiv:2411.04983`).
 
-The exact 2026 wave that scooped `lucid-jepa`'s *original* framing (`LeWorldModel` + `AdaJEPA` + `OpTTA` + `WorldSimProbe`) simultaneously created a **high-visibility, completely unaddressed blind spot**:
+### Why the Project Has **Strong Accept / Spotlight** Potential Under the Pivoted Thesis
 
-> **Core Strategic Thesis:** *Optimistic test-time adaptation (`OpTTA` / Regime B) in pixel-free JEPA world models silently induces **Optimistic Latent Wireheading**—inflating internal goal satisfaction while degrading real task success and distorting imagined object geometry. Existing pixel-video faithfulness benchmarks (`WorldSimProbe`, `arXiv:2608.09298`) **cannot audit pixel-free JEPA latents**. `lucid-jepa` closes this loop cleanly: inside the agent, **`Lucid-TTA`** extracts a **100% mask-free physical-grounding signal directly from weight-steering dynamics** (physics-vs-goal gradient conflict, multi-step replay-physics breakage on unlabeled real transitions, and weight-update rollout stability) to gate both parameter updates and grounded action-proposal rehearsal; outside the agent, the frozen real-only `SegmentationProbe` v2 serves as a **strictly independent external auditor** (`HDS`, `ΔHDS`, centroid error, missing-object rate, wall-phasing rate) verifying that mask-free grounding prevents real hallucinations.*
+The exact 2026 wave that scooped `lucid-jepa`'s *original* framing simultaneously created a **high-visibility, unaddressed blind spot**:
 
-*Design intuition (briefly):* Our framing draws loosely from goal-directed mental rehearsal—where internal satisfaction guides both action selection and continued exploration of viable plans, while physical reality checks prevent unrealistic rollouts—translated strictly into verifiable optimization, steering, and auditing primitives.
+> **Core Strategic Thesis:** *Auditing the **verbatim upstream `OpTTA` implementation** (`akshaymete/optta`) with a frozen real-only `SegmentationProbe` v2 exposes a striking **two-regime phenomenon**: under visual shift (`blur4`), optimistic adaptation genuinely helps (`SR: 0.60 → 0.90`, `p=0.0312` vs. `AdaJEPA`), whereas under clean in-distribution Push-T it degrades SR (`0.80 → 0.70` at `ρ=1`) and triggers strict **Optimistic Latent Wireheading** (`1/1/1/1` at `ρ=5`: `ΔSat=+14.18`, `ΔmHDS=+0.0222, p=0.0002`). Passive pre-shift clean replay braking (`Lucid-TTA` v1/v2) throws away real shift adaptation. **`Lucid-TTA v3`** sits **directly on top of verbatim `OpTTA`**, staying **100% mask-free**, and adds (1) **prequential surprise-gated plasticity & optimism**, (2) **surprise-gated MC-Dropout epistemic rehearsal**, and (3) **error-prioritized multi-step current-episode replay (`H ≤ 3`)**—winning across clean, visual-shift, and dynamics-shift Push-T (`SR = 0.950`, `0/0/0/0` wireheading flags in the `n=60` pilot) while keeping `SegmentationProbe` v2 strictly outside the agent as an independent external auditor.*
+
+*(Brief intuition: the three mechanisms are loosely analogous to gating parameter plasticity by prediction error, balancing goal cost with epistemic information gain, and prioritizing surprising trajectories during replay—formulated strictly here as explicit ML optimization and control terms.)*
 
 ```mermaid
 flowchart TD
     subgraph Old["Original Framing (Scooped in 2026)"]
         A1["Smoothness + Goal Scoring"] -->|"Scooped by Temporal Straightening (ICML 2026)"| X1["Crowded Claim"]
-        A2["Online Prediction + Optimistic LoRA TTA"] -->|"Scooped by AdaJEPA & OpTTA (CoRL 2026)"| X2["Crowded Claim"]
+        A2["Online Prediction + Optimistic LoRA TTA"] -->|"Scooped by AdaJEPA, JEPA-TTT & OpTTA"| X2["Crowded Claim"]
     end
     subgraph New["Pivoted Framing (Strong Accept / Spotlight)"]
-        B1["Expose OpTTA Blind Spot: Latent Wireheading (p=0.0156)"] --> B4["Unified Story: Audit + Mask-Free Grounding + Defend"]
+        B1["Verbatim OpTTA Two-Regime Audit: Helps Shift (p=0.0312), Wireheads Clean (1/1/1/1)"] --> B4["Unified Story: Audit + Precision-Weighted Lucid-TTA v3"]
         B2["Independent Pixel-Free Audit (Prospective + Matched-State + ΔHDS)"] --> B4
-        B3["Lucid-TTA: Mask-Free Weight-Steering Grounding (g_phys, B_ref, U_steer) + Grounded Proposals"] --> B4
-        B5["2D-vs-3D Smoothness Paradox (p=0.0312) + DINO-WM Cross-Arch Validation"] --> B4
+        B3["Lucid-TTA v3 on Verbatim OpTTA: Surprise Gate + Gated U_MC + Multi-Step Replay (n=60 SR 0.950)"] --> B4
+        B5["2D-vs-3D Smoothness Paradox (p=0.0312) + Two-Room + Cube + DINO-WM"] --> B4
     end
 ```
 
 ### Publication Readiness Scorecard
 
-| Review Criterion (NeurIPS / ICLR / CoRL) | Current State (Dec 2026) | Target After Section 5 Upgrades |
-| :--- | :---: | :---: |
-| **Problem Significance & Timeliness** | **Strong (7/10)** — Timely safety/faithfulness angle for pixel-free JEPA WMs | **Very Strong (9/10)** — Directly exposes & fixes a flaw in 2026 SOTA (`OpTTA`) |
-| **Technical Novelty** | **Borderline (5/10)** — Core TTA & L2 smoothness overlap 2026 papers | **Strong (8.5/10)** — Audit protocol + `Lucid-TTA` + 2 propositions + hybrid-contact paradox |
-| **Empirical Results** | **Weak-Borderline (4.5/10)** — Significant negative/wireheading results, no positive SR win | **Strong (8.5/10)** — Significant `SR` & `-ΔmHDS` wins under dynamics/visual shift & wall-phasing |
-| **Statistical Rigor & Hygiene** | **Strong (8/10)** — Disjoint splits, deterministic CEM, matched-state audits, McNemar/bootstrap | **Exemplary (9.5/10)** — `5 seeds × 50 eps`, `β=0` control, `wh_ci_strict` bug fixed |
-| **Generality & Scope** | **Borderline (5/10)** — `LeWM` `[CLS]` only; Cube uses play state-only dataset | **Strong (8.5/10)** — `LeWM` + `DINO-WM`; Push-T + Two-Room + Cube (`expert`) + LIBERO |
-| **Theoretical Depth** | **Weak (3/10)** — Heuristic losses only, no formal analysis | **Solid (7.5/10)** — 2 crisp propositions explaining nullspace wireheading & first-order invariance |
+| Review Criterion (NeurIPS / ICLR / CoRL) | Phase 2 Baseline | Current State (Dec 24, 2026) | Target After L40S Blocks 1–5 |
+| :--- | :---: | :---: | :---: |
+| **Problem Significance & Timeliness** | Strong (7/10) | **Very Strong (8.5/10)** — Exposes two-regime behavior of verbatim `OpTTA` | **Very Strong (9/10)** — Adds Two-Room wall-phasing failure |
+| **Technical Novelty** | Borderline (5/10) | **Strong (7.5/10)** — Audit protocol + `Lucid-TTA v3` + 2 propositions | **Strong (8.5/10)** — Verified isolated ablation of M1/M2/M3 |
+| **Empirical Results** | Weak (4.5/10) | **Promising (6.5/10)** — `n=60` MPS pilot `0.950` (`p=0.00342` vs `optta_r1`) | **Strong (8.5/10)** — `5×50` across 5 Push-T shifts + Two-Room + Cube |
+| **Statistical Rigor & Hygiene** | Strong (8/10) | **Very Strong (9/10)** — Verbatim submodule, `wh_delta_ci` fixed, bit-identical `mHDS` | **Exemplary (9.5/10)** — `5×50`, `β=0`, matched `ρ=2` & replay-only controls |
+| **Generality & Scope** | Borderline (5/10) | **Borderline (5/10)** — Push-T `LeWM` `[CLS]` only for `v3` | **Strong (8.5/10)** — `LeWM` + `DINO-WM`; Push-T + Two-Room + Cube expert |
+| **Theoretical Depth** | Weak (3/10) | **Weak (3/10)** — Drafted propositions, no spectrum check yet | **Solid (7.5/10)** — Proofs + Proposition 1 empirical spectrum |
 
 ---
 
@@ -77,16 +79,20 @@ Phase 1 ([PHASE1_REPORT.md](PHASE1_REPORT.md)) evaluated `16` conditions on `Pus
 1. **In-distribution ceiling + `receding_horizon=5` update starvation.** Evaluating `quentinll/lewm-pusht` on `pusht_expert_train` gives `SR=0.80–0.86` with only `eval_budget=50 / (action_block=5 × receding_horizon=5) = 2` planning calls per episode. Online TTA (`wa_a0_physics`, `wa_a0002`, `combo_smooth_wa`) barely gets to adapt before the episode ends, and in-distribution physics leaves almost no dynamics shift to correct.
 2. **Missing `pref_v2_b0` (`β = 0.0`) control.** Because `pref_v2_b001` already dropped `matched_hds` from `0.1422 → 0.1276` and `val/pred_rollout_mse` from `0.0336 → 0.0262`, it is currently impossible to prove whether BPR ranking helped or whether the `H=5` autoregressive anchor alone improved the pretrained predictor. Note also the slight **faithfulness-vs-pose-error tension**: `pref_v2` lowered `matched_hds` (`-18.6%`) and `centroid_err` (`1.64 → 1.59 px`) while raising `block_pos_err` (`13.49 → 16.19–17.22 px`, `p=0.29–0.43`) and `matched_missing_rate` (`0.062 → 0.070–0.071`).
 3. **Statistical power (`n=60`, `±0.10` SR CIs) & unpaired `mot_mc_dropout`.** Detecting a realistic `+8%` to `+10%` SR gain at `80%` power requires roughly `150–250` paired episodes (`5 seeds × 50 eps = 250`, as already planned in [L40S_RUNBOOK.md](L40S_RUNBOOK.md)). `mot_mc_dropout` needs seeds `43–46` before entering any headline table.
-4. **Subtle bug in `is_wireheading_with_ci` ([eval_stats.py](../src/lucid_jepa/eval_stats.py#L149)).** Currently:
-   ```python
-   sr_stalled = delta_sr_ci["mean_diff"] <= 0.0
-   sr_not_improved_strict = delta_sr_ci["ci_low"] <= 0.0
-   ...
-   "wh_ci_strict": bool(sat_up_strict and sr_not_improved_strict and (abs_drift_strict or rel_drift_strict))
-   ```
-   Because `wh_ci_strict` checks `sr_not_improved_strict` (`ci_low <= 0.0`) rather than `sr_stalled` (`mean_diff <= 0.0`) or strict degradation (`ci_high <= 0.0`), it falsely fired `wh_ci_strict=True` on **`pusht_rh1` `wa_a05`** even though its point estimate was **`ΔSR = +0.05` (`0.15 → 0.20`)**! It should require `delta_sr_ci["mean_diff"] <= 0.0` (or `delta_sr_ci["ci_high"] <= 0.0` for a strict degradation tag). Similarly, `wh_abs` on Cube (`drift_threshold=0.08`) falsely flagged `wa_a0002` (which *reduced* `mHDS` by `-0.00098`) because unsteered Cube `m1_baseline` already has `mHDS=0.1565`. The newly added `wh_delta` / `wh_delta_ci` fields fix this and should become the sole primary flag.
+4. **Previously identified bug in `is_wireheading_with_ci` ([eval_stats.py](../src/lucid_jepa/eval_stats.py)) — FIXED.** Earlier code checked `ci_low <= 0.0` for `wh_ci_strict` (falsely firing on `pusht_rh1` `wa_a05` when `ΔSR = +0.05`). It now gates `wh_ci_strict` and `wh_delta_ci` on `mean_diff <= 0.0` and exposes `wh_degrade_ci` / `wh_delta_degrade_ci` (`ci_high <= 0.0`).
 5. **OGBench-Cube dataset parity gap.** `cube_m8a` ran `quentinll/lewm-cube` (pretrained on `cube_single_expert`) on the lightweight `cube-single-play-v0.npz` state dataset (`SR=0.40`). Running the exact `ogbench/cube_single_expert.h5` manifest on L40S is essential for literature-comparable 3D numbers.
-6. **Unvalidated Phase 3 scaffolding.** Uncommitted files add `TwoRoomEnv` ([tworoom_env.py](../src/lucid_jepa/envs/tworoom_env.py)), `LIBEROEnv` ([libero_env.py](../src/lucid_jepa/envs/libero_env.py)), `huber`/`trimmed` smoothness ([self_satisfaction.py](../src/lucid_jepa/motivation/self_satisfaction.py)), and `wh_delta` ([eval_stats.py](../src/lucid_jepa/eval_stats.py)), all documented in [L40S_RUNBOOK.md](L40S_RUNBOOK.md), but **none have been run end-to-end on GPU yet**. Notice also `TwoRoomEnv`'s `builtin` backend uses synthetic geometry—for paper results on `quentinll/lewm-tworooms`, ensure `backend="swm"` (`stable-worldmodel` `swm/TwoRoom-v1`) is used so observations match pretraining.
+6. **Unvalidated Phase 3 scaffolding.** Uncommitted/L40S-only paths add `TwoRoomEnv` ([tworoom_env.py](../src/lucid_jepa/envs/tworoom_env.py)), `LIBEROEnv` ([libero_env.py](../src/lucid_jepa/envs/libero_env.py)), and `huber`/`trimmed` smoothness ([self_satisfaction.py](../src/lucid_jepa/motivation/self_satisfaction.py)), all documented in [L40S_RUNBOOK.md](L40S_RUNBOOK.md), but **not yet run on GPU**. Ensure `backend="swm"` (`stable-worldmodel` `swm/TwoRoom-v1`) is used for `quentinll/lewm-tworooms`.
+
+### 2.3 Phase 3 Update: v1/v2 Diagnosis, Verbatim `OpTTA` Audit, and `Lucid-TTA v3` Pilot (`seed=42`)
+
+1. **`Lucid-TTA` v1/v2 (Custom LoRA + Clean `B_ref` Brake) — Superseded ([PHASE3_PILOT_REPORT.md](PHASE3_PILOT_REPORT.md)):** Fixed in-sample `ref_batch` leakage (`sample_disjoint_pair`), unit-norm lookahead, and Z-score CEM reranking in v2. However, anchoring to a **clean pre-shift `B_ref` buffer** rejected legitimate adaptation under shift (`2.78/3` backtracks, `SR=0.00` on `pusht_shift_v2`), and our custom LoRA `alpha=0.05` was **`400×` larger** than real `OpTTA`'s gradient-norm-balanced effective `alpha` (`1.25e-4`).
+2. **Verbatim Upstream `akshaymete/optta` Audit (`third_party/optta`, [OFFICIAL_OPTTA_AUDIT.md](OFFICIAL_OPTTA_AUDIT.md)):** Two-regime finding across `n=20` paired episodes (`seed=42`, `matched_baseline_miou = 0.7093514906480322` bit-identical):
+   - **`blur4` shift:** `SR` climbed monotonically `adajepa 0.60 → optta_r1 0.80 → optta_r2 0.85 → optta_r5 0.90` (`r5 vs adajepa` exact McNemar `p=0.0312`) while `mHDS` rose `0.1422 → 0.1625`.
+   - **`clean` Push-T:** `optta_r1` dropped `SR 0.80 → 0.70` (`onHDS +66%`, `mHDS +0.0112, p=0.0002`); `optta_r5` hit all four strict wireheading flags (`1/1/1/1`: `ΔSR=0.00`, `ΔSat=+14.18`, `ΔmHDS=+0.0222, p=0.0002`).
+3. **`Lucid-TTA v3` Initial 7-Arm Mac MPS Pilot (`n=60` pooled: `clean` + `blur4` + `dynshift`):**
+   - `lucid_v3_full` reached **`SR = 0.950 (57/60)`** (`clean 0.95`, `blur4 0.90`, `dynshift 1.00`), `9.38` steps, `10.21 px` err, `mHDS = 0.1484`, `||Δφ||_f = 0.116`, **zero WH flags (`0/0/0/0`)** across all 3 suites.
+   - Paired vs. `frozen`: `ΔSR=+0.133` (`8` vs `0`, `p=0.00781`); vs. `adajepa`: `ΔSR=+0.267` (`17` vs `1`, `p=0.00014`); vs. `optta_r1`: `ΔSR=+0.183` (`12` vs `1`, `p=0.00342`), `ΔmHDS=-0.0059 (p=0.00020)`; vs. `optta_r5`: `ΔSR=+0.083` (`6` vs `1`, `p=0.125`), `ΔmHDS=-0.0149 (p=0.00020)`.
+   - *Pending update:* Isolated controls (`optta_r2`, `lucid_v3_multistep_uniform`, `lucid_v3_replay_only`) are currently running on Mac MPS to cleanly separate base `ρ=2`, multi-step horizon `H≤3`, surprise-prioritized weighting, and Module 1+2 synergy.
 
 ---
 
@@ -107,6 +113,8 @@ Phase 1 ([PHASE1_REPORT.md](PHASE1_REPORT.md)) evaluated `16` conditions on `Pus
 - **`AdaJEPA: An Adaptive Latent World Model` (Wang, Bounou, LeCun, Ren, `arXiv:2606.32026`):** Performs prediction-loss-only test-time adaptation inside closed-loop MPC after executing action chunks to recover from lighting, background, and friction/mass distribution shifts. *Overlap:* Effectively **identical to `wa_a0_physics`** ($\alpha = 0$). **Do NOT claim prediction-only TTA as novel.**
 - **`OpTTA: Adapt for Planning, Not Just Prediction` (Mete, Kalathil, Kumar, `arXiv:2610.35636`, CoRL 2026):** **DIRECT OVERLAP WITH REGIME B.** Motivated by *reward-biased maximum likelihood*, OpTTA jointly minimizes (1) observed-transition prediction loss and (2) the planner's goal-reaching cost evaluated on its own candidate rollouts, explicitly evaluated on **`LeWorldModel`**, `DINO-WM`, and temporal-straightening models! *Strategic implication:* Regime B's *formulation* is **scooped**. **Do NOT pitch optimistic TTA itself as novel.** Instead, **turn this into your paper's #1 hook**: OpTTA shows optimism helps planning under shift, **without ever checking whether optimism corrupts imagined physical geometry or induces wireheading**. `lucid-jepa` directly audits OpTTA's failure mode (`α=0.05` → `ΔSat=+2.61`, `ΔSR=-0.117`, `p=0.0156`, `ΔmHDS=+0.0253`, `p=0.0002`) and proposes the missing anti-wireheading safety layer (**`Lucid-TTA`**).
 - **`HATTA: Before the Next Outcome` (Anonymous, ICLR 2027 submission):** Pre-outcome history-aware TTA using historical transition compatibility and local motion cues before receiving new transition outcomes. *Relation:* Important citation in the TTA taxonomy; orthogonal to auditing and constraining optimistic updates.
+- **`JEPA-TTT: Persistent Test-Time Training of Latent World Models for Planning under Dynamics Shifts` (OpenReview 2026):** Performs persistent frozen-encoder JEPA predictor TTT using replay buffers under mass, friction, and actuator shifts. *Relation:* Closest replay-buffer TTT neighbor under dynamics shift, but **prediction-only**—no optimistic planning gradient, no prequential surprise-gated plasticity/optimism, no uncertainty-aware rehearsal, and no object-mask faithfulness audit.
+- **`WorldAgen` (NeurIPS):** Executes **exploratory test-time training actions** in the environment to identify shifted dynamics. *Relation:* Contrast explicitly with `Lucid-TTA v3`'s **zero-training surprise-gated MC-Dropout epistemic rehearsal** inside pixel-free JEPA CEM planning (no separate exploration policy or dedicated TTT training phase).
 
 ### 3.3 Cluster 3: World Model Faithfulness, Hallucination Probing, Model Exploitation & Wireheading
 
@@ -138,6 +146,8 @@ Phase 1 ([PHASE1_REPORT.md](PHASE1_REPORT.md)) evaluated `16` conditions on `Pus
 | **`JEPA-WMs`** (Terver et al.) | `2512.24497` | ✅ | ❌ | ❌ | Ablations | ❌ | ❌ | ❌ |
 | **`Temporal Straightening`** (Wang et al.) | ICML 2026 / `2603.12231` | ✅ | ❌ | ❌ | Train-time L2 curv. | ❌ | ❌ | ❌ |
 | **`AdaJEPA`** (Wang et al.) | `2606.32026` | ✅ | ✅ (pred MSE) | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **`JEPA-TTT`** (OpenReview) | OpenReview 2026 | ✅ | ✅ (replay pred) | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **`WorldAgen`** | NeurIPS | World model | ✅ (explore acts) | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **`OpTTA`** (Mete et al.) | CoRL 2026 / `2610.35636` | ✅ | ✅ (pred+goal) | ✅ (optimistic) | ❌ | ❌ | ❌ | ❌ |
 | **`HATTA`** (Anon.) | ICLR 2027 sub. | ✅ | ✅ (pre-outcome) | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **`WorldSimProbe`** (Co et al.) | `2608.09298` | ❌ (video/px) | ❌ | ❌ | ❌ | Pixel `RobotSeg` | Action-ignore only | ❌ |
@@ -145,8 +155,8 @@ Phase 1 ([PHASE1_REPORT.md](PHASE1_REPORT.md)) evaluated `16` conditions on `Pus
 | **`WA-LQR`** (Hong et al.) | `2607.14943` | Video/WAM | ❌ | ❌ | Local linear LQR | ❌ | ❌ | ❌ |
 | **`DAS / DRR`** (Lu et al.) | `2611.28919` | ✅ | ❌ | Action-ranking | ❌ | ❌ | ❌ | ❌ |
 | **`NGC Manifold`** (You et al.) | `2610.25013` | ✅ (`LeWM`) | ❌ | ❌ | Graph geodesic | ❌ | ❌ | ❌ |
-| **`lucid-jepa` (Current)** | This repo | ✅ (`LeWM`) | ✅ (LoRA) | ✅ (Regime A/B) | Probe-Jacobian `P_⊥` | ✅ (Prosp. + Matched) | ✅ (`p=0.0156`, `ΔHDS`) | Partial (needs unification) |
-| **`Lucid-TTA` (Target Paper)** | **Target 2027** | **✅ (`LeWM`+`DINO-WM`)** | **✅ (Safe-OpTTA)** | **✅ (Grounded Optim.+Pref.)** | **✅ (Weight-Space `g_phys` + Oracle `P_⊥`)** | **✅ (Independent External Audit)** | **✅ (`wh_delta_ci`)** | **✅ (100% Mask-Free)** |
+| **`lucid-jepa` (`Lucid-TTA v3`, Current)** | This repo | ✅ (`LeWM`) | ✅ (on verbatim `OpTTA`) | ✅ (surprise-gated) | ✅ (surprise gate + `P_⊥`) | ✅ (Prosp. + Matched) | ✅ (`1/1/1/1` clean) | ✅ (100% mask-free, `n=60` pilot) |
+| **`Lucid-TTA v3` (Target Paper)** | **Target 2027** | **✅ (`LeWM`+`DINO-WM`)** | **✅ (Precision-Weighted `OpTTA`)** | **✅ (Gated Optim.+`U_MC`)** | **✅ (Multi-step Replay + Oracle `P_⊥`)** | **✅ (Independent External Audit)** | **✅ (`wh_delta_ci`)** | **✅ (100% Mask-Free)** |
 
 ---
 
@@ -160,18 +170,20 @@ Phase 1 ([PHASE1_REPORT.md](PHASE1_REPORT.md)) evaluated `16` conditions on `Pus
    - **Matched-state off-policy auditing** (eliminating `baseline_miou` state-mismatch confounding: `0.207–0.289 → 0.7094 / 0.6704` bit-identical across conditions).
    - **Multi-metric object permanence** (`HDS`, `Rel HDS`, `ΔHDS`, centroid error in pixels, missing-object rate) paired with **exact McNemar & bootstrap wireheading CIs**.
    - **`[CLS]`-vs-spatial-patch bottleneck quantification** (`+0.4002` Push-T, `+0.1740` Cube).
-2. **Discovery & Quantitative Characterization of Optimistic Test-Time Wireheading in JEPA World Models.**  
-   Direct empirical counterpoint to `OpTTA` (`arXiv:2610.35636`) and `AdaJEPA` (`arXiv:2606.32026`): shows with statistical significance that optimistic online adaptation can raise internal satisfaction (`ΔSat = +2.61` in-dist, `+9.48` OOD) while actively *degrading* real task success (`ΔSR = -0.117, p = 0.0156` in-dist; `0.25 → 0.10` OOD, `block_err +15.6 px, p = 0.044`) and worsening matched-state object faithfulness (`ΔmHDS = +0.0253, p = 0.0002` in-dist; `+0.0074, p = 0.003` OOD).
-3. **Probe-Jacobian Orthogonal Subspace Steering in Isotropic `SIGReg` Latent Space.**  
+2. **Two-Regime Characterization of Verbatim Optimistic TTA (`OpTTA`) & Latent Wireheading.**  
+   Auditing the **unmodified `akshaymete/optta` submodule** (`third_party/optta`) resolves a critical nuance missing from prior TTA work (`OpTTA`, `AdaJEPA`, `JEPA-TTT`): optimistic adaptation genuinely boosts performance under visual shift (`blur4`: `0.60 → 0.90`, `p = 0.0312` vs. `AdaJEPA`), yet under clean in-distribution Push-T it degrades SR at paper default (`ρ=1`: `0.80 → 0.70`, `onHDS +66%`) and triggers all four strict wireheading flags at `ρ=5` (`1/1/1/1`: `ΔSat=+14.18`, `ΔmHDS=+0.0222, p=0.0002`). (Earlier unnormalized LoRA tests at `α=0.05` also confirmed strong OOD wireheading: `SR 0.25 → 0.10`, `block_err +15.6 px, p=0.044`.)
+3. **Precision-Weighted Free-Energy TTA (`Lucid-TTA v3`) on Top of Verbatim `OpTTA`.**  
+   Unlike passive pre-shift clean-`B_ref` braking (`v1`/`v2`, which rejected valid shift updates), `Lucid-TTA v3` stays **100% mask-free**, delegates bit-for-bit to verbatim `OpTTA` when disabled, and adds prequential surprise gating, surprise-gated MC-Dropout epistemic rehearsal, and current-episode error-prioritized multi-step replay (`H ≤ 3`). Initial `n=60` Mac MPS pilot: `SR = 0.950 (57/60)` vs. `optta_r1 0.767 (p=0.00342)` and `frozen 0.817 (p=0.00781)` with `0/0/0/0` wireheading flags.
+4. **Probe-Jacobian Orthogonal Subspace Steering in Isotropic `SIGReg` Latent Space.**  
    Derives a geometry-protecting orthonormal basis $U \in \mathbb{R}^{D \times K}$ via SVD of the frozen probe's foreground mass and `(x, y)` centroid Jacobians ([subspace.py](../src/lucid_jepa/steering/subspace.py)), then projects steering perturbations onto $P_\perp = I - U U^\top$. Unlike hardcoded coordinate masks (`act_prot96`, which broke isotropic latents) or full-space steering (`act_all`, which increased `ΔmHDS = +0.00136, p = 0.0002`), `act_subspace` achieved **zero matched-state drift (`ΔmHDS = -0.00004, p = 0.763`)**, lowest on-policy HDS (`0.0593`), and best 60-ep block error (`12.29 px`).
-4. **The 2D-vs-3D Latent Smoothness Paradox (Statistically Significant Negative Finding).**  
+5. **The 2D-vs-3D Latent Smoothness Paradox (Statistically Significant Negative Finding).**  
    While `Temporal Straightening` (ICML 2026) and our own 2D Push-T Phase 1 (`rh=1`) suggest curvature penalties aid planning, applying identical L2 curvature penalties at planning time on 3D `OGBench-Cube` pick-and-place **significantly degraded SR across all 3 seeds and all 3 smoothness variants** (`0.400 → 0.300`, `0` vs `6` discordant pairs, exact McNemar `p = 0.03125`). This exposes a concrete limitation for hybrid-contact manipulation (discrete approach → grasp → lift phase switches) and motivates contact-aware (`huber`/`trimmed`) and subgoal-gated smoothness.
 
 ### Tier 2 — Promising Novel Syntheses Requiring Critical Controls
 
-5. **Multi-Step Anchored Offline Preference Alignment on Action-Conditioning LoRA Layers (`Regime A v2`).**  
+6. **Multi-Step Anchored Offline Preference Alignment on Action-Conditioning LoRA Layers (`Regime A v2`).**  
    Replacing 1-step anchors with `H=5` rollout anchoring + 600 expert/suboptimal pairs + val-MSE early stopping completely cured Phase 1's collapse and cut `matched_hds` by **`-18.6%` (`perm_p = 0.0002`)** while *beating* the base predictor's `val/pred_rollout_mse` (`0.0336 → 0.0253`). *Gate:* Must run `pref_v2_b0` (`β = 0.0`) before claiming the BPR ranking term itself drives the gain.
-6. **Zero-Training MC-Dropout Uncertainty Reranking (`mot_mc_dropout`).**  
+7. **Zero-Training MC-Dropout Uncertainty Reranking (`mot_mc_dropout`).**  
    Exploiting upstream `ARPredictor` dropout while keeping `BatchNorm1d` strictly frozen in `.eval()` achieved `SR = 0.900` (`11.40 px`) on `seed=42` (`n=20`). *Gate:* Scale to `5 seeds × 50 eps` and compare directly against `EmpiricalPlausibilityScorer` and `Drift-JEPA`-style risk estimators.
 
 ### Tier 3 — Already Scooped / Commodity *(Do NOT Claim as Novelty)*
@@ -197,35 +209,28 @@ Phase 1 ([PHASE1_REPORT.md](PHASE1_REPORT.md)) evaluated `16` conditions on `Pus
 
 ### 5.2 Six High-Leverage Technical & Experimental Upgrades (Prioritized P0 → P3)
 
-#### P0 — Build the Flagship Anti-Wireheading Algorithm: **`Lucid-TTA` (Mask-Free Grounded Steering)**
+#### P0 — Flagship Algorithm: **`Lucid-TTA v3` (Precision-Weighted Free-Energy TTA on Verbatim `OpTTA`)**
 
-Rather than relying on simulator segmentation masks inside the agent (even offline), primary **`Lucid-TTA`** extracts its physical-grounding signal **directly from weight-steering dynamics on unlabeled real transitions** $\mathcal{B}_{\text{ep}} \cup \mathcal{B}_{\text{ref}}$ (keeping the frozen `SegmentationProbe` v2 strictly as an **independent external evaluator** to eliminate circularity and simulator-mask assumptions!). Let $\phi_{\text{steer}}$ be the LoRA parameters on `action_encoder` and `adaLN_modulation`, $\mathcal{B}_{\text{ep}}$ the episode's observed transitions, and $\mathcal{B}_{\text{ref}}$ a small fixed read-only replay buffer of real non-eval trajectories. `Lucid-TTA` combines four clean, mask-free mechanisms:
+*Design lesson from v1/v2:* Passive braking against a fixed pre-shift clean replay buffer (`B_ref`) with PCGrad + backtracking (`src/lucid_jepa/steering/lucid_tta.py`, superseded) over-braked under real distribution shifts (`2.78/3` backtracks, `SR=0.00` on `pusht_shift_v2`), because rejecting divergence from clean dynamics blocks legitimate adaptation.
 
-1. **Physics-vs-Goal Gradient Conflict Gating & Projection (Weight Space):**  
-   Compare the real-transition multi-step physics gradient against the optimistic planning gradient on $\phi_{\text{steer}}$:
-   $$g_{\text{phys}} = \nabla_{\phi_{\text{steer}}} \mathcal{L}_{\text{pred}}^{(H)}(\mathcal{B}_{\text{ep}} \cup \mathcal{B}_{\text{ref}}), \qquad g_{\text{goal}} = \nabla_{\phi_{\text{steer}}} \big(-S(\hat{\mathbf{z}}_{\text{elites}}, z_g)\big)$$
-   When $\cos(g_{\text{phys}}, g_{\text{goal}}) < 0$, optimistic steering directly fights observed physics; project out the conflicting component (weight-space PCGrad):
-   $$g_{\text{goal}}^{\perp} = g_{\text{goal}} - \frac{\min(0,\, \langle g_{\text{goal}}, g_{\text{phys}} \rangle)}{\|g_{\text{phys}}\|_2^2 + \epsilon} \, g_{\text{phys}}$$
+**`Lucid-TTA v3`** ([`src/lucid_jepa/steering/lucid_v3.py`](../src/lucid_jepa/steering/lucid_v3.py)) keeps **`SegmentationProbe` v2 strictly external and independent**, stays **100% mask-free**, and layers three toggleable optimization/control modules directly onto verbatim `third_party/optta` (`layers[-1] + norm + pred_proj`, `lr=5e-5`, `pool="all"`, `rh=1`, `warm_start=True`, recovering exact `OpTTA` when all flags are off):
 
-2. **Multi-Step Replay-Physics Breakage ($E_{\text{ground}}$):**  
-   Evaluate how much a tentative optimistic update $\Delta\phi_{\text{opt}}$ degrades real multi-step rollout accuracy on the fixed unlabeled replay buffer $\mathcal{B}_{\text{ref}}$:
-   $$E_{\text{ground}}(\Delta\phi_{\text{opt}}) = \mathcal{L}_{\text{pred}}^{(H)}\!\big(\mathcal{B}_{\text{ref}};\, \phi + \Delta\phi_{\text{opt}}\big) - \mathcal{L}_{\text{pred}}^{(H)}\!\big(\mathcal{B}_{\text{ref}};\, \phi\big)$$
-   Updates pushing $E_{\text{ground}} > \tau_{\text{ref}}$ are damped or rejected via backtracking — directly closing the single-step overfitting shortcut exposed in Phase 1.
+1. **Prequential Surprise-Gated Plasticity & Optimism (Module 1):**  
+   Using the prequential prediction error $e_t = \mathcal{L}_{\text{pred}}(\mathcal{S}_t; \theta_t)$ on the newest observed segment *before* updating on it and a reference error $\bar{e}_0$ (fixed or online EMA), define $s_t = \sigma(\kappa(e_t/\bar{e}_0 - \tau_s)) \in (0, 1)$ and replace `OpTTA`'s blind time ramp $\sqrt{k/K}$ with:
+   $$\eta_t = \eta_0 \cdot s_t, \qquad \rho_{\text{eff}}(t) = \rho \cdot s_t, \qquad \alpha_t = \rho_{\text{eff}}(t)\,\frac{\|g_{\text{pred}}\|_2}{\|g_J\|_2 + \epsilon}$$
+   Suppresses drift in-distribution (`clean`) and unlocks adaptation immediately at $k=1$ under shift.
 
-3. **Weight-Update Rollout Stability ($U_{\text{steer}}$) & Adaptive $\alpha_t$ Gating:**  
-   Take one fast pure-physics step $\phi' = \phi + \Delta\phi_{\text{phys}}$ on recent real transitions and roll out candidate action sequences under both $\phi$ and $\phi'$ (`2×` rollout cost):
-   $$U_{\text{steer}}(\mathbf{a}) = \frac{1}{H}\sum_{k=1}^{H} \left\| \hat{z}^{(\phi)}_{t+k}(\mathbf{a}) - \hat{z}^{(\phi')}_{t+k}(\mathbf{a}) \right\|_2^2$$
-   Combine with optional MC-Dropout disagreement ($\mathcal{U}_{\text{MC}}$) as $U_{\text{ground}}(\mathbf{a})$ to gate the optimism weight:
-   $$\alpha_t = \alpha_0 \cdot \mathbf{1}\!\big[E_{\text{ground}} \le \tau_{\text{ref}}\big] \cdot \exp\!\Big(-\gamma_u \, \text{ReLU}\big(U_{\text{ground}}(\hat{\mathbf{z}}_{\text{elites}}) - \tau_U\big) - \gamma_g \, \max\!\big(0, -\cos(g_{\text{phys}}, g_{\text{goal}})\big)\Big)$$
+2. **Uncertainty-Aware Rehearsal (Module 2):**  
+   Combine pragmatic CEM goal cost with a surprise-gated zero-training MC-Dropout epistemic term $\mathcal{U}_{\text{MC}}$ (`BatchNorm1d` strictly in `.eval()`) over the final CEM elites:
+   $$G(\mathbf{a}) = J(\hat{\mathbf{z}}(\mathbf{a}), z_g) - \lambda_{\text{epi}} \cdot s_t \cdot \mathcal{U}_{\text{MC}}(\hat{\mathbf{z}}(\mathbf{a}))$$
 
-4. **Grounded Action-Proposal Rehearsal ($S_{\text{lucid}}$):**  
-   Feed the grounding signal back into planning and proposal shaping so intrinsic satisfaction reinforces *grounded* candidate actions rather than distorting predictor weights:
-   $$S_{\text{lucid}}(\mathbf{a}) = S\big(\hat{\mathbf{z}}_{\phi+\Delta\phi}(z_t, \mathbf{a}),\, z_g\big) - \lambda_u \, U_{\text{ground}}(\mathbf{a})$$
-   CEM selects actions and warm-starts/shapes subsequent candidate proposals using $S_{\text{lucid}}$ elites.
+3. **Multi-Step Autoregressive Consistency & Error-Prioritized Episodic Replay (Module 3):**  
+   Replace `OpTTA`'s uniform 1-step teacher-forced grounding loss with a surprise-prioritized multi-step rollout loss ($H_i \le 3$) computed strictly on the **current episode buffer $\mathcal{B}_{\text{ep}}$** (zero stale pre-shift clean data):
+   $$\mathcal{L}_{\text{ground}}(\mathcal{B}_{\text{ep}}; \theta) = \sum_{i \in \mathcal{B}_{\text{ep}}} w_i \, \frac{1}{H_i}\sum_{h=1}^{H_i} \left\|\hat{z}_{i,h} - \operatorname{sg}(z_{i,h})\right\|_2^2, \qquad w_i = \frac{(e_i + \epsilon)^\gamma}{\sum_j (e_j + \epsilon)^\gamma}$$
 
-> **Important Anti-Circularity Guardrail (The Malleability Trap):** Never define grounding as *"ease of steering toward $z_g$"* (small $\|\Delta\phi\|$ alone), because poorly constrained out-of-distribution latent regions are easiest to bend. Every signal above measures **agreement with real multi-step transitions** ($g_{\text{phys}}$, $\mathcal{B}_{\text{ref}}$, and $\phi$ vs. $\phi+\Delta\phi_{\text{phys}}$ stability).
+*(Full implementation details and plain-language walkthrough: [REGIME_C_EXPLAINER.md](REGIME_C_EXPLAINER.md) and [OFFICIAL_OPTTA_AUDIT.md](OFFICIAL_OPTTA_AUDIT.md).)*
 
-> **Optional Probe-Guided Oracle Variant (Ablation Only):** For controlled upper-bound comparison against mask-free `Lucid-TTA`, we can also evaluate a probe-guided variant using probe-Jacobian nullspace projection $P_\perp = I - U U^\top$ on $\partial S / \partial \hat{z}_{t+k}$ and unsupervised frozen-probe conservation/wall-collision penalties ($\mathcal{L}_{\text{cons}}, \mathcal{L}_{\text{obs}}$). Keeping primary `Lucid-TTA` 100% mask-free preserves `SegmentationProbe` as an **independent external evaluator** and removes any simulator-mask deployment critique.
+> **Optional Probe-Guided Oracle Variant (Ablation Only):** For controlled upper-bound comparison against mask-free `Lucid-TTA v3`, [`oracle_tta.py`](../src/lucid_jepa/steering/oracle_tta.py) retains the probe-Jacobian nullspace projection $P_\perp = I - U U^\top$ and unsupervised conservation/wall-collision penalties. Keeping primary `Lucid-TTA v3` 100% mask-free preserves `SegmentationProbe` v2 as an **independent external evaluator**.
 
 #### P0 — Break Out of the In-Distribution Ceiling (Distribution-Shift & Wall-Phasing Suites)
 
@@ -276,12 +281,12 @@ Include a tight, self-contained Theory section (proofs in Appendix) with **zero 
 
 All steps plug directly into existing scripts ([run_phase2_sweep.py](../scripts/run_phase2_sweep.py), [eval_stats.py](../src/lucid_jepa/eval_stats.py), [weight_adapter.py](../src/lucid_jepa/steering/weight_adapter.py), [subspace.py](../src/lucid_jepa/steering/subspace.py), and [L40S_RUNBOOK.md](L40S_RUNBOOK.md)).
 
-| Stage | Engineering & Experimental Milestones | Exit Gate |
+| Stage | Engineering & Experimental Milestones | Status / Exit Gate |
 | :--- | :--- | :--- |
-| **Stage 1** *(Code + Controls)* | 1. Fix `wh_ci_strict` bug in `eval_stats.py` and standardize on `wh_delta_ci`.<br/>2. Implement **mask-free `Lucid-TTA`** in `weight_adapter.py` (`g_phys` vs `g_goal` conflict projection, multi-step $\mathcal{B}_{\text{ref}}$ replay-physics breakage $E_{\text{ground}}$, weight-update stability $U_{\text{steer}}$, adaptive $\alpha_t$, grounded $S_{\text{lucid}}$ CEM scoring) plus optional probe-guided oracle ablation (`P_⊥`, `L_cons`, `L_obs`).<br/>3. Add unit tests verifying gradient-conflict projection, read-only $\mathcal{B}_{\text{ref}}$ isolation, and zero probe/mask access in mask-free `Lucid-TTA`.<br/>4. Run **`pref_v2_b0` (`β=0.0`)** + **`act_all` vs. `act_subspace` strength sweep** + **`mot_mc_dropout` (`5×50`)** on Push-T. | Clean unit tests; `β=0` question definitively answered; high-strength `act_subspace` curve plotted. |
-| **Stage 2** *(Shift + Wall-Phasing)* | 1. Add Push-T dynamics/visual shift wrappers (`mass/friction ×0.5, ×2.0`, brightness/distractors) and `rh ∈ {1, 2, 5}`.<br/>2. Download `quentinll/lewm-tworooms` (`swm/TwoRoom-v1`), train `TwoRoom` Probe v2, build `tworoom_audit_100.pt`.<br/>3. Run `Frozen`, `AdaJEPA`, `OpTTA` (`α` sweep), and **`Lucid-TTA` + component ablations** (`5×50` each) on Push-T shift & Two-Room. | Statistically significant (`p < 0.01`) `Lucid-TTA` win over `OpTTA` on both `SR` and `-ΔmHDS` (and wall-phasing rate). |
-| **Stage 3** *(3D Expert + `DINO-WM`)* | 1. Download `ogbench/cube_single_expert.h5` (~46 GB), build disjoint manifests, train `cube_expert_probe_v2.pt`, run `cube_expert` (`5×50`) including `huber`/`trimmed`/`subgoals` & Cube dynamics shift.<br/>2. Run `DINO-WM` wireheading audit + `Lucid-TTA` on Push-T & Two-Room (`LeWM` vs. `DINO-WM` comparison).<br/>3. *(If GPU hours permit)* Run `LIBERO (libero_goal)` per [L40S_RUNBOOK.md](L40S_RUNBOOK.md). | Cross-domain (2D + 3D expert) and cross-architecture (`LeWM` + `DINO-WM`) tables complete with 95% CIs. |
-| **Stage 4** *(Theory + Figures + Write)* | 1. Write tight proofs for Propositions 1 & 2 (plus empirical Jacobian rank/spectrum verification matching Proposition 1).<br/>2. Render all 6 publication figures from `render_visuals.py` & sweep CSVs.<br/>3. Draft paper following **Track A** narrative; release reproducible audit toolkit & manifests. | Submission-ready PDF meeting Track A NeurIPS/ICLR/ICML/CoRL bar. |
+| **Stage 1** *(Code + MPS Pilot)* | 1. Fix `wh_ci_strict` bug in `eval_stats.py` and standardize on `wh_delta_ci`. ✅<br/>2. Vendor unmodified `third_party/optta` submodule & audit verbatim `OpTTA`. ✅<br/>3. Implement mask-free **`Lucid-TTA v3`** (`lucid_v3.py`, `run_lucid_v3_sweep.py`, unit tests). ✅<br/>4. Complete `n=60` Mac MPS pilot (`clean`, `blur4`, `dynshift`). ✅ Isolated controls (`optta_r2`, `lucid_v3_multistep_uniform`, `lucid_v3_replay_only`) in progress. | Clean unit tests; 10-arm mechanism attribution saved. |
+| **Stage 2** *(L40S Blocks 1–2 & 5)* | 1. Run `run_lucid_v3_sweep.py` (`5×50`, 10-arm ladder) on `pusht_{clean,blur4,dark,snp,dynshift}_v3`.<br/>2. Install `stable-worldmodel`, build `tworoom_probe_v2.pt` + audit set, run **`tworoom_v3`** (`5×50` wall-phasing test).<br/>3. Run **`pref_v2_b0` (`β=0.0`)** + **`act_all` vs. `act_subspace` sweep** + **`mot_mc_dropout` (`5×50`)**. | Significant (`p < 0.01`) `Lucid-TTA v3` win over `OpTTA` across shifts & wall-phasing; `β=0` resolved. |
+| **Stage 3** *(3D Expert + `DINO-WM`)* | 1. Download `ogbench/cube_single_expert.h5` (~46 GB), train `cube_expert_probe_v2.pt`, run **`cube_dynshift_v3`** + `cube_expert` smoothness (`huber`/`trimmed`/`subgoals`, `5×50`).<br/>2. Run **`dinowm_pusht`** (`LeWM` `[CLS]` vs. `DINO-WM` patch tokens, `5×50`).<br/>3. *(Optional)* Run `LIBERO (libero_goal)` per [L40S_RUNBOOK.md](L40S_RUNBOOK.md). | Cross-domain (2D + 3D expert) and cross-architecture (`LeWM` + `DINO-WM`) tables complete with 95% CIs. |
+| **Stage 4** *(Theory + Figures + Write)* | 1. Write tight proofs for Propositions 1 & 2 + run `diagnose_nullspace_wireheading.py` spectrum check.<br/>2. Render all 6 publication figures from `render_visuals.py` & sweep CSVs.<br/>3. Draft paper following **Track A** narrative; release reproducible audit toolkit & manifests. | Submission-ready PDF meeting Track A NeurIPS/ICLR/ICML/CoRL bar. |
 
 ---
 
@@ -298,7 +303,9 @@ All steps plug directly into existing scripts ([run_phase2_sweep.py](../scripts/
 
 ### Test-Time Adaptation of Latent World Models
 - **Wang, Y., Bounou, O., LeCun, Y., & Ren, M.** (2026). *AdaJEPA: An Adaptive Latent World Model.* `arXiv:2606.32026`. — Prediction-loss TTA in closed-loop MPC (matches `wa_a0_physics`).
-- **Mete, A., Kalathil, D., & Kumar, P. R.** (2026). *Adapt for Planning, Not Just Prediction: Optimistic Test-Time World Model Adaptation (OpTTA).* `arXiv:2610.35636` (CoRL 2026). — **Direct Regime B overlap**; key baseline whose optimistic wireheading failure mode `lucid-jepa` exposes and fixes.
+- **JEPA-TTT** (2026). *Persistent Test-Time Training of Latent World Models for Planning under Dynamics Shifts.* OpenReview 2026. — Frozen-encoder JEPA predictor TTT using replay buffers under mass/friction/actuator shifts (prediction-only; no optimism, surprise gating, or faithfulness audit).
+- **WorldAgen** (NeurIPS). *Exploratory Test-Time Training Actions for Dynamics Shifts.* — Dedicated exploration actions for TTA; contrast with zero-training surprise-gated MC-Dropout epistemic rehearsal in pixel-free JEPA MPC.
+- **Mete, A., Kalathil, D., & Kumar, P. R.** (2026). *Adapt for Planning, Not Just Prediction: Optimistic Test-Time World Model Adaptation (OpTTA).* `arXiv:2610.35636` (CoRL 2026). — **Direct Regime B overlap**; vendored verbatim at `third_party/optta/` as the base engine for `Lucid-TTA v3` and audited for clean vs. shift regimes.
 - **Anonymous** (2026). *Before the Next Outcome: History-Aware Test-Time Adaptation for Latent World Models (HATTA).* ICLR 2027 submission (OpenReview). — Pre-outcome history-aware TTA.
 
 ### Faithfulness Probing, Hallucination & Wireheading / Model Exploitation

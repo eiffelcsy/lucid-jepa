@@ -286,3 +286,113 @@ def test_probe_guided_oracle_adapter_preserves_frozen_probe_and_logs_penalties()
     for k, orig_t in probe_state.items():
         assert torch.equal(probe.state_dict()[k], orig_t), f"Frozen probe mutated on {k}"
     adapter.reset()
+
+
+def test_reference_replay_buffer_sample_disjoint_pair() -> None:
+    ids = torch.arange(16, dtype=torch.float32).unsqueeze(1).expand(16, 16).clone()
+    acts = torch.zeros(16, 3, 2)
+    z_next = torch.zeros(16, 3, 16)
+    buf = ReferenceReplayBuffer(ids, acts, z_next, metadata={"unlabeled": True})
+
+    tr, va = buf.sample_disjoint_pair(
+        6, 6, device="cpu", generator=torch.Generator().manual_seed(3)
+    )
+    assert tr["z_0"] is not None and va["z_0"] is not None
+    tr_ids = {int(x) for x in tr["z_0"][:, 0].tolist()}
+    va_ids = {int(x) for x in va["z_0"][:, 0].tolist()}
+    assert len(tr_ids) == 6 and len(va_ids) == 6
+    assert tr_ids.isdisjoint(va_ids)
+
+    # Tiny buffer n=1 falls back cleanly without crashing
+    buf1 = ReferenceReplayBuffer(ids[:1], acts[:1], z_next[:1])
+    tr1, va1 = buf1.sample_disjoint_pair(4, 4, device="cpu")
+    assert tr1["z_0"] is not None and tr1["z_0"].shape == (1, 16)
+    assert va1["z_0"] is not None and va1["z_0"].shape == (1, 16)
+
+
+def test_lucid_tta_uses_disjoint_ref_val_and_unit_norm_lookahead() -> None:
+    torch.manual_seed(4)
+    model = _make_model()
+    ids = torch.arange(20, dtype=torch.float32).unsqueeze(1).expand(20, 16).clone()
+    ref_buf = ReferenceReplayBuffer(ids, torch.randn(20, 3, 2), torch.randn(20, 3, 16))
+    adapter = LucidTTAAdapter(rank=4, alpha=1.0, lr=0.02, ref_batch_size=6, phys_lookahead_lr=0.05)
+    adapter.set_ref_buffer(ref_buf)
+    adapter.apply(model)
+
+    seen_phys: list[set[int]] = []
+    seen_val: list[set[int]] = []
+    orig_phys = adapter._compute_physics_loss
+    orig_eval = adapter._eval_ref_loss
+
+    def _wrap_phys(z_obs, actions, z_next_obs, ref_batch=None):
+        if ref_batch is not None and ref_batch["z_0"] is not None:
+            seen_phys.append({int(x) for x in ref_batch["z_0"][:, 0].tolist()})
+        return orig_phys(z_obs, actions, z_next_obs, ref_batch=ref_batch)
+
+    def _wrap_eval(ref_batch):
+        if ref_batch["z_0"] is not None:
+            seen_val.append({int(x) for x in ref_batch["z_0"][:, 0].tolist()})
+        return orig_eval(ref_batch)
+
+    adapter._compute_physics_loss = _wrap_phys  # type: ignore[method-assign]
+    adapter._eval_ref_loss = _wrap_eval  # type: ignore[method-assign]
+
+    metrics = adapter.episodic_update(
+        z_obs=torch.randn(1, 3, 16),
+        actions=torch.randn(1, 3, 2),
+        z_next_obs=torch.randn(1, 3, 16),
+        z_goal=torch.randn(16),
+        scorer=CompositeSatisfactionScorer.from_weights(),
+        candidate_actions=torch.randn(4, 3, 2),
+        satisfaction_weight=0.05,
+        num_steps=1,
+        generator=torch.Generator().manual_seed(9),
+    )
+    assert len(seen_phys) >= 1 and len(seen_val) >= 1
+    assert seen_phys[0].isdisjoint(seen_val[0])
+    assert metrics["lucid/u_steer_mean"] > 0.0
+    assert torch.isfinite(torch.tensor(metrics["lucid/u_steer_mean"]))
+    adapter.reset()
+
+
+def test_cem_planner_scale_matched_grounding_reranking() -> None:
+    torch.manual_seed(5)
+    model = _make_model()
+    model.eval()
+    scorer = CompositeSatisfactionScorer.from_weights(
+        goal_weight=1.0, smoothness_weight=0.0, plausibility_weight=0.0
+    )
+    planner = CEMPlanner(
+        horizon=3,
+        action_dim=2,
+        num_samples=16,
+        num_elites=6,
+        num_iterations=2,
+        warm_start=False,
+    )
+    z0 = torch.randn(16)
+    zg = torch.randn(16)
+
+    # First run without grounding to get the top elite sequence
+    res_plain = planner.plan(
+        model, z_0=z0, scorer=scorer, z_goal=zg, generator=torch.Generator().manual_seed(17)
+    )
+    top_seq_plain = res_plain.action_sequence.clone()
+
+    # Tiny O(1e-5) penalty that penalizes the plain #1 elite most heavily
+    def _tiny_pen(elite_a: torch.Tensor, _det_z: torch.Tensor) -> torch.Tensor:
+        dists = (elite_a - top_seq_plain.unsqueeze(0)).square().mean(dim=(1, 2))
+        return 1e-5 * (-dists)
+
+    res_grounded = planner.plan(
+        model,
+        z_0=z0,
+        scorer=scorer,
+        z_goal=zg,
+        generator=torch.Generator().manual_seed(17),
+        grounding_penalty_fn=_tiny_pen,
+        grounding_weight=5.0,
+        grounded_proposal_rehearsal=False,
+    )
+    assert not torch.allclose(res_grounded.action_sequence, top_seq_plain)
+    assert "u_ground" in res_grounded.diagnostics["components"]

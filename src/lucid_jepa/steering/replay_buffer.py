@@ -61,7 +61,13 @@ class ReferenceReplayBuffer:
                 )
 
         bad_keys = [
-            k for k in self.metadata if any(tok in str(k).lower() for tok in _FORBIDDEN_META_KEYS)
+            k
+            for k in self.metadata
+            if any(
+                tok in str(k).lower().replace("-", "_").split("_")
+                or str(k).lower() in _FORBIDDEN_META_KEYS
+                for tok in _FORBIDDEN_META_KEYS
+            )
         ]
         if bad_keys:
             raise ValueError(
@@ -114,6 +120,50 @@ class ReferenceReplayBuffer:
                 else None
             ),
         }
+
+    def _slice_indices(
+        self, idx: torch.Tensor, device: torch.device | str
+    ) -> dict[str, torch.Tensor | None]:
+        return {
+            "z_0": self.z_0[idx].to(device=device),
+            "actions": self.actions[idx].to(device=device),
+            "z_next": self.z_next[idx].to(device=device),
+            "z_history": (
+                self.z_history[idx].to(device=device) if self.z_history is not None else None
+            ),
+            "action_history": (
+                self.action_history[idx].to(device=device)
+                if self.action_history is not None
+                else None
+            ),
+        }
+
+    def sample_disjoint_pair(
+        self,
+        train_batch_size: int,
+        val_batch_size: int,
+        device: torch.device | str,
+        generator: torch.Generator | None = None,
+    ) -> tuple[dict[str, torch.Tensor | None], dict[str, torch.Tensor | None]]:
+        """Draw strictly disjoint ``(ref_train, ref_val)`` minibatches from the buffer."""
+        n = len(self)
+        if n == 0:
+            raise ValueError("Cannot sample from an empty ReferenceReplayBuffer.")
+        if generator is not None:
+            perm = torch.randperm(n, generator=generator, device=generator.device).cpu()
+        else:
+            perm = torch.randperm(n)
+        if n == 1:
+            single = self._slice_indices(perm[:1], device=device)
+            return single, single
+        k_train = min(max(1, int(train_batch_size)), n - 1)
+        k_val = min(max(1, int(val_batch_size)), n - k_train)
+        train_idx = perm[:k_train]
+        val_idx = perm[k_train : k_train + k_val]
+        return (
+            self._slice_indices(train_idx, device=device),
+            self._slice_indices(val_idx, device=device),
+        )
 
     def save(self, path: str | Path) -> None:
         out_path = Path(path)

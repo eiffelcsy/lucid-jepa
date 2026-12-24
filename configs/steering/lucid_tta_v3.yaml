@@ -1,0 +1,39 @@
+# Lucid-TTA v3: Precision-Weighted Free-Energy Test-Time Adaptation
+# Built directly on top of official third_party/optta (same scope, lr, pool, CEM protocol).
+kind: lucid_tta_v3
+base: official_optta
+
+# Base OpTTA hyperparameters
+lr: 5.0e-5
+steps: 1
+buffer_size: 5
+rho: 1.0
+schedule: increasing
+schedule_steps: 30
+pool: all
+elites: 30
+ratio_eps: 1.0e-12
+finetune_encoder: false
+encoder_lr: null
+objective_base: 2.0
+
+# Module 1: Prequential surprise-gated plasticity & optimism
+use_surprise_gate: true
+surprise_ref_loss: 0.031
+surprise_tau: 1.25
+surprise_kappa: 4.0
+surprise_min_scale: 0.05
+gate_lr: true
+gate_rho: true
+
+# Module 2: Uncertainty-aware rehearsal (pragmatic cost + gated epistemic term)
+epistemic_weight: 0.15
+epistemic_mc_samples: 4
+epistemic_min_surprise: 0.5
+epistemic_sign: -1.0  # -1.0 = epistemic exploration bonus; +1.0 = risk penalty
+
+# Module 3: Multi-step autoregressive consistency & error-prioritized episodic replay
+use_multistep_replay: true
+replay_horizon: 3
+replay_priority_gamma: 1.0
+replay_priority_eps: 1.0e-4
