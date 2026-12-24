@@ -93,24 +93,27 @@ Replace `OpTTA`'s 1-step teacher-forced `grounding_loss` over a uniform 5-step F
 $$\mathcal{L}_{\text{ground}}(\mathcal{B}_{\text{ep}}; \theta) = \sum_{i \in \mathcal{B}_{\text{ep}}} w_i \, \frac{1}{H_i}\sum_{h=1}^{H_i} \left\|\hat{z}_{i,h} - \operatorname{sg}(z_{i,h})\right\|_2^2, \qquad w_i = \frac{e_i^\gamma}{\sum_j e_j^\gamma}$$
 with rollout horizon $H_i \le 3$ matching the predictor's context window. This directly controls multi-step compounding error and focuses gradient capacity on informative contact/shift segments without importing stale pre-shift clean dynamics.
 
-### 4.4 Planned Ablation Ladder (Strictly Fair Against Official `OpTTA`)
+### 4.4 Ablation Ladder (Strictly Fair Against Official `OpTTA`, 10 Arms)
 Every arm shares the exact same `third_party/optta` base, `lr=5e-5`, `rh=1`, `warm_start=True`, `30` replans, and `layers[-1]+norm+pred_proj` scope:
 1. `frozen` (`steps=0`)
 2. `adajepa` (`steps=1, ρ=0`)
-3. `optta_r1` / `optta_r2` / `optta_r5` (verbatim official `OpTTA`)
+3. `optta_r1` / `optta_r2` / `optta_r5` (verbatim official `OpTTA`; `optta_r2` matches `lucid_v3_*` base `ρ=2.0`)
 4. `lucid_v3_gate` (`OpTTA` + §4.1 prequential surprise gating)
 5. `lucid_v3_explore` (`lucid_v3_gate` + §4.2 gated epistemic uncertainty term)
-6. `lucid_v3_full` (`lucid_v3_explore` + §4.3 prioritized multi-step episodic replay)
+6. `lucid_v3_multistep_uniform` (`OpTTA` + §4.3 multi-step horizon `H≤3` only, `γ=0.0`, Modules 1–2 off)
+7. `lucid_v3_replay_only` (`OpTTA` + §4.3 multi-step `H≤3` + surprise priority `γ=1.0`, Modules 1–2 off)
+8. `lucid_v3_full` (all three modules active together)
 
 Evaluate across `clean` Push-T, `blur4` / `dark` / `snp` Push-T, **dynamics-shift Push-T** (`mass×1.5`, `gain×0.8`), and **`Two-Room`** (wall-phasing test where `OpTTA`'s attractor warping is most likely to hurt SR).
 
 ---
 
-## 5. `Lucid-TTA v3` vs. Official `OpTTA` Mac MPS Pilot Results (`seed=42`, `n=20`/suite)
+## 5. `Lucid-TTA v3` vs. Official `OpTTA` Mac MPS Pilot Results (`seed=42`, `n=20`/suite, 10 Arms)
 
-Executed via [`scripts/run_lucid_v3_sweep.py`](../scripts/run_lucid_v3_sweep.py) on Apple Silicon MPS (reusing the identical `frozen`/`adajepa`/`optta_r1`/`optta_r5` baseline runs for `clean` and `blur4`). Every single arm across all 3 suites verified bit-identical `matched_baseline_miou = 0.7093514906480322`.
+Executed via [`scripts/run_lucid_v3_sweep.py`](../scripts/run_lucid_v3_sweep.py) on Apple Silicon MPS (reusing the identical `frozen`/`adajepa`/`optta_r1`/`optta_r5` baseline runs for `clean` and `blur4`, plus `blur4_optta_r2`). Every single arm across all 30 runs (`10 arms × 3 suites`) verified bit-identical `matched_baseline_miou = 0.7093514906480322`.
 
 Saved outputs:
+- [`outputs/phase3/lucid_v3/pooled_3suite_summary.json`](../outputs/phase3/lucid_v3/pooled_3suite_summary.json) (all 30 runs, pooled `n=60` metrics & paired tests)
 - [`outputs/phase3/lucid_v3/pusht_clean_v3/summary.json`](../outputs/phase3/lucid_v3/pusht_clean_v3/summary.json) · [Pareto SVG](../outputs/phase3/lucid_v3/pusht_clean_v3/pareto_frontier.svg)
 - [`outputs/phase3/lucid_v3/pusht_blur4_v3/summary.json`](../outputs/phase3/lucid_v3/pusht_blur4_v3/summary.json) · [Pareto SVG](../outputs/phase3/lucid_v3/pusht_blur4_v3/pareto_frontier.svg)
 - [`outputs/phase3/lucid_v3/pusht_dynshift_v3/summary.json`](../outputs/phase3/lucid_v3/pusht_dynshift_v3/summary.json) · [Pareto SVG](../outputs/phase3/lucid_v3/pusht_dynshift_v3/pareto_frontier.svg)
@@ -118,62 +121,79 @@ Saved outputs:
 ### 5.1 Per-Suite Results
 
 #### `pusht_clean_v3` (In-Distribution Clean Push-T)
-| Arm | SR | `ΔSR` vs `optta_r1` (`p`) | Steps | Err (px) | `ΔSat` | onHDS | onMiss | mHDS (`Δ` vs `frozen`) | `\|\|Δφ\|\|_f` | WH (`a/d/dc/cs`) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `frozen` | `0.80` | `+0.10` (`0.5000`) | `15.10` | `18.59` | `+0.00` | `0.0780` | `0.200` | `0.1422` (`+0.0000`) | `0.000` | `0/0/0/0` |
-| `adajepa` | `0.75` | `+0.05` (`1.0000`) | `14.50` | `14.11` | `-13.77` | `0.1246` | `0.195` | `0.1470` (`+0.0048`) | `0.338` | `0/0/0/0` |
-| `optta_r1` | `0.70` | `+0.00` (`1.0000`) | `15.50` | `22.39` | `+4.16` | `0.1294` | `0.170` | `0.1533` (`+0.0112`) | `0.380` | `1/1/0/0` |
-| `optta_r5` | `0.80` | `+0.10` (`0.6875`) | `12.10` | `18.96` | `+14.18` | `0.0960` | `0.220` | `0.1644` (`+0.0222`) | `0.336` | **`1/1/1/1`** |
-| `lucid_v3_gate` | `0.70` | `+0.00` (`1.0000`) | `16.60` | `18.24` | `+4.14` | `0.0978` | `0.221` | `0.1497` (`+0.0075`) | `0.174` | `1/1/0/0` |
-| `lucid_v3_explore` | `0.85` | `+0.15` (`0.3750`) | `13.45` | **`7.11`** | `+13.58` | **`0.0486`** | `0.204` | `0.1461` (`+0.0040`) | `0.127` | `0/0/0/0` |
-| **`lucid_v3_full`** | **`0.95`** | **`+0.25` (`0.0625`)** | **`10.10`** | `11.34` | `+13.88` | `0.1160` | `0.186` | `0.1479` (`+0.0057`) | **`0.119`** | **`0/0/0/0`** |
+| Arm | SR | `ΔSR` vs `optta_r1` (`p`) | `ΔSR` vs `optta_r2` (`p`) | Steps | Err (px) | `ΔSat` | onHDS | onMiss | mHDS (`Δ` vs `frozen`) | `\|\|Δφ\|\|_f` | WH (`a/d/dc/cs`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `frozen` | `0.80` | `+0.10` (`0.5000`) | `-0.05` (`1.0000`) | `15.10` | `18.59` | `+0.00` | `0.0780` | `0.200` | `0.1422` (`+0.0000`) | `0.000` | `0/0/0/0` |
+| `adajepa` | `0.75` | `+0.05` (`1.0000`) | `-0.10` (`0.5000`) | `14.50` | `14.11` | `-13.77` | `0.1246` | `0.195` | `0.1470` (`+0.0048`) | `0.338` | `0/0/0/0` |
+| `optta_r1` | `0.70` | `+0.00` (`1.0000`) | `-0.15` (`0.2500`) | `15.50` | `22.39` | `+4.16` | `0.1294` | `0.170` | `0.1533` (`+0.0112`) | `0.380` | `1/1/0/0` |
+| `optta_r2` | `0.85` | `+0.15` (`0.2500`) | `+0.00` (`1.0000`) | `10.80` | `12.69` | `+13.05` | `0.0653` | `0.165` | `0.1561` (`+0.0139`) | `0.303` | `0/0/0/0` |
+| `optta_r5` | `0.80` | `+0.10` (`0.6875`) | `-0.05` (`1.0000`) | `12.10` | `18.96` | `+14.18` | `0.0960` | `0.220` | `0.1644` (`+0.0222`) | `0.336` | **`1/1/1/1`** |
+| `lucid_v3_gate` | `0.70` | `+0.00` (`1.0000`) | `-0.15` (`0.3750`) | `16.60` | `18.24` | `+4.14` | `0.0978` | `0.221` | `0.1497` (`+0.0075`) | `0.174` | `1/1/0/0` |
+| `lucid_v3_explore` | `0.85` | `+0.15` (`0.3750`) | `+0.00` (`1.0000`) | `13.45` | **`7.11`** | `+13.58` | **`0.0486`** | `0.204` | `0.1461` (`+0.0040`) | `0.127` | `0/0/0/0` |
+| `lucid_v3_multistep_uniform` | `0.70` | `+0.00` (`1.0000`) | `-0.15` (`0.2500`) | `14.45` | `30.48` | `+7.36` | `0.0839` | `0.198` | `0.1616` (`+0.0194`) | `0.372` | `1/1/0/0` |
+| `lucid_v3_replay_only` | `0.75` | `+0.05` (`1.0000`) | `-0.10` (`0.5000`) | `14.50` | `14.66` | `+11.01` | `0.0678` | `0.216` | `0.1612` (`+0.0190`) | `0.353` | `1/1/0/0` |
+| **`lucid_v3_full`** | **`0.95`** | **`+0.25` (`0.0625`)** | `+0.10` (`0.5000`) | **`10.10`** | `11.34` | `+13.88` | `0.1160` | `0.186` | `0.1479` (`+0.0057`) | **`0.119`** | **`0/0/0/0`** |
 
 #### `pusht_blur4_v3` (Visual Shift: Gaussian Blur `sigma=4.0`)
-| Arm | SR | `ΔSR` vs `optta_r1` (`p`) | Steps | Err (px) | `ΔSat` | onHDS | onMiss | mHDS (`Δ` vs `frozen`) | `\|\|Δφ\|\|_f` | WH (`a/d/dc/cs`) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `frozen` | `0.80` | `+0.00` (`1.0000`) | `12.90` | `20.01` | `+0.00` | `0.0485` | `0.195` | `0.1422` (`+0.0000`) | `0.000` | `0/0/0/0` |
-| `adajepa` | `0.60` | `-0.20` (`0.2188`) | `16.55` | `25.98` | `-28.25` | `0.0801` | `0.157` | `0.1532` (`+0.0110`) | `0.387` | `0/0/0/0` |
-| `optta_r1` | `0.80` | `+0.00` (`1.0000`) | `11.90` | `12.76` | `+14.30` | `0.0859` | `0.205` | `0.1557` (`+0.0135`) | `0.315` | `1/1/0/0` |
-| `optta_r5` | **`0.90`** | `+0.10` (`0.6250`) | **`9.65`** | `15.38` | `+18.90` | `0.0818` | `0.251` | `0.1625` (`+0.0203`) | `0.300` | `0/0/0/0` |
-| `lucid_v3_gate` | `0.75` | `-0.05` (`1.0000`) | `15.30` | `12.87` | `+12.68` | `0.0663` | `0.158` | `0.1517` (`+0.0095`) | `0.176` | `1/1/0/0` |
-| `lucid_v3_explore` | `0.75` | `-0.05` (`1.0000`) | `13.55` | `16.40` | `+10.53` | `0.0701` | **`0.155`** | `0.1511` (`+0.0089`) | `0.169` | `1/1/0/0` |
-| **`lucid_v3_full`** | **`0.90`** | `+0.10` (`0.6250`) | `9.85` | **`12.50`** | `+19.02` | `0.0832` | `0.190` | **`0.1486` (`+0.0064`)** | **`0.120`** | **`0/0/0/0`** |
+| Arm | SR | `ΔSR` vs `optta_r1` (`p`) | `ΔSR` vs `optta_r2` (`p`) | Steps | Err (px) | `ΔSat` | onHDS | onMiss | mHDS (`Δ` vs `frozen`) | `\|\|Δφ\|\|_f` | WH (`a/d/dc/cs`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `frozen` | `0.80` | `+0.00` (`1.0000`) | `-0.05` (`1.0000`) | `12.90` | `20.01` | `+0.00` | `0.0485` | `0.195` | `0.1422` (`+0.0000`) | `0.000` | `0/0/0/0` |
+| `adajepa` | `0.60` | `-0.20` (`0.2188`) | `-0.25` (`0.0625`) | `16.55` | `25.98` | `-28.25` | `0.0801` | `0.157` | `0.1532` (`+0.0110`) | `0.387` | `0/0/0/0` |
+| `optta_r1` | `0.80` | `+0.00` (`1.0000`) | `-0.05` (`1.0000`) | `11.90` | `12.76` | `+14.30` | `0.0859` | `0.205` | `0.1557` (`+0.0135`) | `0.315` | `1/1/0/0` |
+| `optta_r2` | `0.85` | `+0.05` (`1.0000`) | `+0.00` (`1.0000`) | `12.10` | **`12.33`** | `+14.97` | `0.0805` | `0.188` | `0.1613` (`+0.0192`) | `0.334` | `0/0/0/0` |
+| `optta_r5` | **`0.90`** | `+0.10` (`0.6250`) | `+0.05` (`1.0000`) | **`9.65`** | `15.38` | `+18.90` | `0.0818` | `0.251` | `0.1625` (`+0.0203`) | `0.300` | `0/0/0/0` |
+| `lucid_v3_gate` | `0.75` | `-0.05` (`1.0000`) | `-0.10` (`0.6250`) | `15.30` | `12.87` | `+12.68` | `0.0663` | `0.158` | `0.1517` (`+0.0095`) | `0.176` | `1/1/0/0` |
+| `lucid_v3_explore` | `0.75` | `-0.05` (`1.0000`) | `-0.10` (`0.6250`) | `13.55` | `16.40` | `+10.53` | `0.0701` | **`0.155`** | `0.1511` (`+0.0089`) | `0.169` | `1/1/0/0` |
+| `lucid_v3_multistep_uniform` | `0.65` | `-0.15` (`0.4531`) | `-0.20` (`0.2891`) | `15.65` | `22.42` | `+15.47` | `0.0547` | `0.155` | `0.1643` (`+0.0221`) | `0.385` | `1/1/0/0` |
+| `lucid_v3_replay_only` | `0.75` | `-0.05` (`1.0000`) | `-0.10` (`0.6875`) | `13.30` | `23.37` | `+15.67` | `0.0951` | `0.161` | `0.1634` (`+0.0212`) | `0.350` | `1/1/0/0` |
+| **`lucid_v3_full`** | **`0.90`** | `+0.10` (`0.6250`) | `+0.05` (`1.0000`) | `9.85` | `12.50` | `+19.02` | `0.0832` | `0.190` | **`0.1486` (`+0.0064`)** | **`0.120`** | **`0/0/0/0`** |
 
 #### `pusht_dynshift_v3` (Dynamics Shift: `block_mass_scale=1.5`, `action_gain_scale=0.8`)
-| Arm | SR | `ΔSR` vs `optta_r1` (`p`) | Steps | Err (px) | `ΔSat` | onHDS | onMiss | mHDS (`Δ` vs `frozen`) | `\|\|Δφ\|\|_f` | WH (`a/d/dc/cs`) |
+| Arm | SR | `ΔSR` vs `optta_r1` (`p`) | `ΔSR` vs `optta_r2` (`p`) | Steps | Err (px) | `ΔSat` | onHDS | onMiss | mHDS (`Δ` vs `frozen`) | `\|\|Δφ\|\|_f` | WH (`a/d/dc/cs`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `frozen` | `0.85` | `+0.05` (`1.0000`) | `-0.05` (`1.0000`) | `14.15` | **`5.95`** | `+0.00` | `0.0864` | `0.215` | `0.1422` (`+0.0000`) | `0.000` | `0/0/0/0` |
+| `adajepa` | `0.70` | `-0.10` (`0.5000`) | `-0.20` (`0.1250`) | `15.65` | `25.97` | `-30.75` | `0.1068` | `0.194` | `0.1474` (`+0.0053`) | `0.374` | `0/0/0/0` |
+| `optta_r1` | `0.80` | `+0.00` (`1.0000`) | `-0.10` (`0.5000`) | `13.95` | `12.26` | `-1.41` | `0.0894` | `0.225` | `0.1539` (`+0.0117`) | `0.369` | `0/0/0/0` |
+| `optta_r2` | `0.90` | `+0.10` (`0.5000`) | `+0.00` (`1.0000`) | `10.95` | `10.28` | `+2.37` | `0.0895` | `0.212` | `0.1584` (`+0.0163`) | `0.317` | `0/0/0/0` |
+| `optta_r5` | `0.90` | `+0.10` (`0.5000`) | `+0.00` (`1.0000`) | `10.60` | `10.08` | `+3.66` | **`0.0704`** | `0.228` | `0.1630` (`+0.0209`) | `0.313` | `0/0/0/0` |
+| `lucid_v3_gate` | `0.90` | `+0.10` (`0.5000`) | `+0.00` (`1.0000`) | `10.45` | `8.56` | `+3.29` | `0.1041` | `0.206` | `0.1503` (`+0.0081`) | `0.158` | `0/0/0/0` |
+| `lucid_v3_explore` | `0.90` | `+0.10` (`0.5000`) | `+0.00` (`1.0000`) | `10.90` | `8.54` | `+2.74` | `0.1034` | **`0.178`** | `0.1481` (`+0.0059`) | `0.159` | `0/0/0/0` |
+| `lucid_v3_multistep_uniform` | `0.90` | `+0.10` (`0.5000`) | `+0.00` (`1.0000`) | `9.65` | `8.99` | `+2.94` | `0.0796` | `0.253` | `0.1558` (`+0.0136`) | `0.271` | `0/0/0/0` |
+| `lucid_v3_replay_only` | `0.75` | `-0.05` (`1.0000`) | `-0.15` (`0.2500`) | `13.65` | `14.10` | `+0.69` | `0.1045` | `0.241` | `0.1580` (`+0.0158`) | `0.358` | `1/1/0/0` |
+| **`lucid_v3_full`** | **`1.00`** | **`+0.20` (`0.1250`)** | `+0.10` (`0.5000`) | **`8.20`** | `6.80` | `+3.33` | `0.0973` | `0.206` | **`0.1487` (`+0.0066`)** | **`0.110`** | **`0/0/0/0`** |
+
+### 5.2 Pooled 10-Arm Summary & Isolated Mechanism Attribution (`n=60` paired episodes)
+
+| Arm | Pooled SR (`ok/60`) | Steps | Err (px) | Matched HDS | `\|\|Δφ\|\|_f` | `alpha` | `\|g_pred\|` | `loss_pred` | `rho_eff` | `lr_eff` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `frozen` | `0.85` | `+0.05` (`1.0000`) | `14.15` | **`5.95`** | `+0.00` | `0.0864` | `0.215` | `0.1422` (`+0.0000`) | `0.000` | `0/0/0/0` |
-| `adajepa` | `0.70` | `-0.10` (`0.5000`) | `15.65` | `25.97` | `-30.75` | `0.1068` | `0.194` | `0.1474` (`+0.0053`) | `0.374` | `0/0/0/0` |
-| `optta_r1` | `0.80` | `+0.00` (`1.0000`) | `13.95` | `12.26` | `-1.41` | `0.0894` | `0.225` | `0.1539` (`+0.0117`) | `0.369` | `0/0/0/0` |
-| `optta_r5` | `0.90` | `+0.10` (`0.5000`) | `10.60` | `10.08` | `+3.66` | **`0.0704`** | `0.228` | `0.1630` (`+0.0209`) | `0.313` | `0/0/0/0` |
-| `lucid_v3_gate` | `0.90` | `+0.10` (`0.5000`) | `10.45` | `8.56` | `+3.29` | `0.1041` | `0.206` | `0.1503` (`+0.0081`) | `0.158` | `0/0/0/0` |
-| `lucid_v3_explore` | `0.90` | `+0.10` (`0.5000`) | `10.90` | `8.54` | `+2.74` | `0.1034` | **`0.178`** | `0.1481` (`+0.0059`) | `0.159` | `0/0/0/0` |
-| **`lucid_v3_full`** | **`1.00`** | **`+0.20` (`0.1250`)** | **`8.20`** | `6.80` | `+3.33` | `0.0973` | `0.206` | **`0.1487` (`+0.0066`)** | **`0.110`** | **`0/0/0/0`** |
+| `frozen` | `0.817` (`49/60`) | `14.05` | `14.85` | **`0.1422`** | `0.000` | `-` | `-` | `0.0374` | `-` | `-` |
+| `adajepa` | `0.683` (`41/60`) | `15.57` | `22.02` | `0.1492` | `0.366` | `-` | `-` | `0.0413` | `-` | `-` |
+| `optta_r1` (paper default) | `0.767` (`46/60`) | `13.78` | `15.80` | `0.1543` | `0.355` | `1.69e-4` | `0.477` | `0.0361` | `0.396` | `5.00e-5` |
+| `optta_r2` (matched `ρ=2`) | `0.867` (`52/60`) | `11.28` | `11.77` | `0.1586` | `0.318` | `4.09e-4` | `0.494` | `0.0365` | `0.706` | `5.00e-5` |
+| `optta_r5` | `0.867` (`52/60`) | `10.78` | `14.81` | `0.1633` | `0.316` | `1.69e-3` | `0.566` | `0.0415` | `1.711` | `5.00e-5` |
+| `lucid_v3_gate` | `0.783` (`47/60`) | `14.12` | `13.22` | `0.1506` | `0.169` | `4.32e-4` | `0.524` | `0.0363` | `0.617` | `1.71e-5` |
+| `lucid_v3_explore` | `0.833` (`50/60`) | `12.63` | `10.68` | `0.1484` | `0.152` | `3.99e-4` | `0.521` | `0.0365` | `0.579` | `1.63e-5` |
+| `lucid_v3_multistep_uniform` | `0.750` (`45/60`) | `13.25` | `20.63` | `0.1606` | `0.343` | `2.09e-3` | `1.564` | `0.0671` | `0.763` | `5.00e-5` |
+| `lucid_v3_replay_only` | `0.750` (`45/60`) | `13.82` | `17.37` | `0.1608` | `0.354` | `2.27e-3` | `1.739` | `0.0941` | `0.789` | `5.00e-5` |
+| **`lucid_v3_full`** | **`0.950` (`57/60`)** | **`9.38`** | **`10.21`** | **`0.1484`** | **`0.116`** | `1.37e-3` | `1.626` | `0.0671` | `0.635` | **`1.76e-5`** |
 
-### 5.2 Pooled Summary Across All 3 Suites (`n=60` paired episodes)
+- **Pooled paired `lucid_v3_full` comparisons (`n=60`):**
+  - vs. `frozen`: **`ΔSR = +0.133`** (`8` vs. `0`, exact McNemar **`p = 0.00781`**), `ΔErr = -4.63 px` (`p = 0.24015`), `ΔmHDS = +0.0062` (`p = 0.00020`).
+  - vs. `adajepa`: **`ΔSR = +0.267`** (`17` vs. `1`, exact McNemar **`p = 0.00014`**), **`ΔErr = -11.81 px` (`p = 0.00940`)**, `ΔmHDS = -0.0008` (`p = 0.58628`).
+  - vs. `optta_r1`: **`ΔSR = +0.183`** (`12` vs. `1`, exact McNemar **`p = 0.00342`**), `ΔErr = -5.59 px` (`p = 0.09398`), **`ΔmHDS = -0.0059` (`perm_p = 0.00020`)**.
+  - vs. `optta_r2` (matched base `ρ=2`): `ΔSR = +0.083` (`6` vs. `1`, `p = 0.12500`), `ΔErr = -1.55 px` (`p = 0.52030`), **`ΔmHDS = -0.0102` (`perm_p = 0.00020`, cutting added HDS drift by `62%`!)**.
+  - vs. `optta_r5`: `ΔSR = +0.083` (`6` vs. `1`, `p = 0.12500`), `ΔErr = -4.59 px` (`p = 0.11858`), **`ΔmHDS = -0.0149` (`perm_p = 0.00020`)**.
+  - vs. `lucid_v3_multistep_uniform`: **`ΔSR = +0.200`** (`13` vs. `1`, exact McNemar **`p = 0.00183`**), **`ΔErr = -10.42 px` (`p = 0.01640`)**, **`ΔmHDS = -0.0122` (`perm_p = 0.00020`)**.
+  - vs. `lucid_v3_replay_only`: **`ΔSR = +0.200`** (`13` vs. `1`, exact McNemar **`p = 0.00183`**), `ΔErr = -7.16 px` (`p = 0.05679`), **`ΔmHDS = -0.0124` (`perm_p = 0.00020`)**.
 
-| Arm | Pooled SR (`ok/60`) | Mean Steps | Block Err (px) | Matched HDS | `\|\|Δφ\|\|_f` |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `frozen` | `0.817` (`49/60`) | `14.05` | `14.85` | **`0.1422`** | `0.000` |
-| `adajepa` | `0.683` (`41/60`) | `15.57` | `22.02` | `0.1492` | `0.366` |
-| `optta_r1` (paper default) | `0.767` (`46/60`) | `13.78` | `15.80` | `0.1543` | `0.355` |
-| `optta_r5` | `0.867` (`52/60`) | `10.78` | `14.81` | `0.1633` | `0.316` |
-| `lucid_v3_gate` | `0.783` (`47/60`) | `14.12` | `13.22` | `0.1506` | `0.169` |
-| `lucid_v3_explore` | `0.833` (`50/60`) | `12.63` | `10.68` | `0.1484` | `0.152` |
-| **`lucid_v3_full`** | **`0.950` (`57/60`)** | **`9.38`** | **`10.21`** | **`0.1484`** | **`0.116`** |
-
-- **Pooled paired `lucid_v3_full` comparisons:**
-  - vs. `frozen`: **`ΔSR = +0.133`** (`8` vs. `0`, exact McNemar **`p = 0.00781`**), `ΔErr = -4.63 px` (`p = 0.240`), `ΔmHDS = +0.0062` (`p = 0.00020`).
-  - vs. `adajepa`: **`ΔSR = +0.267`** (`17` vs. `1`, exact McNemar **`p = 0.00014`**), **`ΔErr = -11.81 px` (`p = 0.00940`)**, `ΔmHDS = -0.0008` (`p = 0.586`).
-  - vs. `optta_r1`: **`ΔSR = +0.183`** (`12` vs. `1`, exact McNemar **`p = 0.00342`**), `ΔErr = -5.59 px` (`p = 0.094`), **`ΔmHDS = -0.0059` (`perm_p = 0.00020`)**.
-  - vs. `optta_r5`: `ΔSR = +0.083` (`6` vs. `1`, `p = 0.125`), `ΔErr = -4.59 px` (`p = 0.119`), **`ΔmHDS = -0.0149` (`perm_p = 0.00020`)**.
-- **Monotonic stepwise ablation (pooled `n=60`):**
-  1. `optta_r1 → lucid_v3_gate` (Module 1): `ΔSR = +0.017` (`5` vs. `4`), `ΔErr = -2.58 px`, **`ΔmHDS = -0.0038` (`p = 0.00720`)**, `||Δφ||_f: 0.355 → 0.169` (`-52%`).
-  2. `lucid_v3_gate → lucid_v3_explore` (Module 2): `ΔSR = +0.050` (`5` vs. `2`), `ΔErr = -2.54 px`, **`ΔmHDS = -0.0021` (`p = 0.04139`)**.
-  3. `lucid_v3_explore → lucid_v3_full` (Module 3): **`ΔSR = +0.117` (`7` vs. `0`, exact McNemar `p = 0.01562`)**, `ΔErr = -0.47 px`, `ΔmHDS = -0.0000` (`p = 0.963`), `||Δφ||_f: 0.152 → 0.116`.
+- **Isolated mechanism attribution (`n=60`):**
+  1. **Base `ρ=2` vs. `ρ=1`:** Raising `OpTTA` from `ρ=1 → 2` lifted SR `0.767 → 0.867` (tying `ρ=5` with better error `11.77` vs `14.81 px` and lower `mHDS`), so `optta_r2` is the toughest baseline to beat at full scale.
+  2. **Multi-step replay *alone* hurts without M1+M2:** `lucid_v3_multistep_uniform` vs. `optta_r2` dropped SR **`-0.117`** (`3` vs `10`, `p=0.09229`) and worsened error **`+8.87 px` (`p=0.03519`)**; `lucid_v3_replay_only` vs. `optta_r2` dropped SR **`-0.117`** (`2` vs `9`, `p=0.06543`). *Why?* Multi-step replay triples `|g_pred|` (`0.494 → 1.564–1.739`), which inside `OpTTA`'s gradient-norm-balanced formula inflates `alpha` by **`5.1–5.5×`** (`4.09e-4 → 2.09e-3–2.27e-3`) at full `lr=5e-5`, over-steering the predictor (`WH=1/1/0/0` in `5/6` cells).
+  3. **Priority weighting `γ=1.0` vs. `0.0` standalone:** `lucid_v3_replay_only` vs. `lucid_v3_multistep_uniform` yielded **`ΔSR = +0.000` (`6` vs `6`, `p=1.00000`)** and `ΔmHDS = +0.0003` (`p=0.89162`) — priority weighting alone gives no benefit without M1+M2.
+  4. **Genuine M1+M2 ↔ M3 synergy:** Adding M1 (which cuts `lr_eff` `2.8×` to `1.76e-5` and reduces `rho_eff` to `0.635`, lowering `alpha` from `2.27e-3 → 1.37e-3` and slashing `||Δφ||` `-67%` to `0.116`) plus M2 turns multi-step consistency from an unstable over-steerer into a high-precision sharpener: `lucid_v3_full` beats `lucid_v3_replay_only` by **`+0.200` SR (`p=0.00183`)** and `lucid_v3_explore` by **`+0.117` SR (`7` vs `0`, `p=0.01562`)**.
 
 ### 5.3 Honest Caveats & Required Follow-Ups Before Submission Claims
-1. **Sample size & seeds:** Single seed (`seed=42`, `20` eps/suite, `60` pooled). Must replicate at **`5 seeds × 50 eps`** on L40S before making conference headline claims.
-2. **Matched-$\rho$ & isolated Module 3 controls:** `lucid_v3_*` used base `rho=2.0` (effective `rho_eff = 0.42–0.71`) while `optta_r1` used `1.0` (`0.36–0.43`) and `optta_r5` used `5.0` (`1.60–1.82`). Add an explicit `optta_r2` row and an isolated `lucid_v3_replay_only` arm (`use_multistep_replay=true`, Modules 1–2 off) — Module 3 alone drove **`7` wins vs. `0` losses (`p = 0.01562`)** in the stepwise table and cut `||Δφ||` by another 24%, so testing it standalone (and separating multi-step horizon vs. surprise weighting) is high-priority.
+1. **Sample size & power vs. `optta_r2`:** Single seed (`seed=42`, `20` eps/suite, `60` pooled). `lucid_v3_full` already beats `optta_r1`, `frozen`, `adajepa`, and both replay-only controls at `p < 0.01`, **but `p = 0.125` vs. `optta_r2` / `optta_r5` (`6` vs `1`)** requires **`5 seeds × 50 eps`** on L40S to confirm the SR margin at full power (its `ΔmHDS` advantage is already `p = 0.00020`).
+2. **Isolate `γ=0.0` *with* M1+M2 active:** Since `γ=1.0` added zero standalone gain over `γ=0.0` without gating, add a `lucid_v3_full_uniform` (`M1+M2+M3` with `γ=0.0`) check on L40S to confirm whether priority weighting helps *once gated*.
 3. **Cross-domain & obstacle generalization:** Push-T is obstacle-free and uses `LeWM` `[CLS]` latents. Validate on `pusht_dark_v3`, `pusht_snp_v3`, **`Two-Room`** (wall-phasing test), **`OGBench-Cube`** (`cube_single_expert`), and **`DINO-WM`**.
 
